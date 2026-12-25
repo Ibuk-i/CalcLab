@@ -1,4 +1,4 @@
-package com.classwiz.fx991ex;
+package com.arko.calclab;
 
 import android.os.Bundle;
 import androidx.activity.EdgeToEdge;
