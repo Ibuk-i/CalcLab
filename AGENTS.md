@@ -1,0 +1,24 @@
+# AGENTS.md — fx-991EX ClassWiz Scientific Calculator PWA
+
+Single React 19 + TypeScript + Vite app emulating the Casio fx-570/991EX (manual: `fx-570_991EX_EN.pdf`). No router, no monorepo, no git repo, no test runner.
+
+## Commands
+- `npm run dev` — Vite dev server
+- `npm run lint` — `oxlint` (minimal config in `.oxlintrc.json`: react hooks + only-export-components)
+- `npm run build` — `tsc -b && vite build` (typecheck + build; the only full verification step)
+- No test, format, or typecheck-only script; `oxlint` and `tsc -b` are separate checks above.
+- Capacitor Android shell (`android/`) is scaffolded via `capacitor.config.ts` (`webDir: dist`, `appId: com.classwiz.fx991ex`); `npm run build` does **not** sync Capacitor.
+
+## Architecture / non-obvious wiring
+- `src/main.tsx` calls `registerSW({ immediate: true })` from `virtual:pwa-register`; `vite.config.ts` uses `vite-plugin-pwa` with `generateSW`, so `dist/sw.js` and `dist/workbox-*.js` are generated artifacts. `public/` holds the PWA icons referenced by the manifest.
+- `src/App.tsx` owns all global state (expression, cursor, mode, angleUnit, scope, history, formulas, fxExpr/gxExpr) and switches 16 modes via `renderModePanel()`. Mode panels render **inside `<LcdPanel>` as `children`**, replacing the normal KaTeX expression display.
+- **Keypad input routing order** in `App.insertToken`: `modeBridgeRef.current.insert(token)` → `activeInput.insertIntoActive(token)` → main LCD expression. Mode panels (`BaseNMode`, `MatrixMode`, `VectorMode`) register handlers on `modeBridgeRef` in `useEffect`; `handleAction` similarly checks `activeInput.*` and `modeBridgeRef.current.eval/ac` before mutating main state. Adding a new on-screen token path without respecting this order will break mode panels.
+- `src/hooks/useActiveInput.ts` tracks the last focused text input via document `focusin` and drives it with native value setters + synthetic `input`/`Enter` events. `App.tsx`'s global keydown handler skips events from `INPUT`/`TEXTAREA`/`contentEditable`; shortcut keys are split between `App.tsx` (MENU `1`–`9`, `A`–`G`, AC/DEL/undo/navigation) and `OptnOverlay.tsx` (its own window keydown listener for OPTN numbers).
+- `src/engine/mathEngine.ts` is the primary expression evaluator: a `mathjs` instance with `number: 'number'`, `precision: 14`. It normalizes Casio operators (`×`, `÷`, `−`, `π`, `√`, `²`, `³`, `⁻¹`, `∠`), numerically preprocesses `∫`, `d/dx`, `Σ` via Simpson's rule / finite difference, and returns `ResultDisplay` (dual rect+polar for complex, exact/mixed/engineering variants for reals). `▸r∠θ` and `▸a+bi` trailing directives force complex format. Unit expressions use contextual `protectUnitTokens` (rewrites `1 A`, `1 F`, `1 MA` to `unit('...')` so default scope variables A/F/M don't shadow mathjs units) and a top-level `to <unit>` split handled via `math.to`; `UnitChipBar` is opened by SHIFT + OPTN (`handleAction('UNIT')`).
+- Mode-specific math lives in `engine/baseNEngine.ts` (32-bit two's complement, `d/h/b/o` prefixes, bitwise logic), `engine/matrixVectorEngine.ts` (custom complex matrix + 2D/3D vector expression parsers), `engine/statsDist.ts` (stats, regression, distributions, spreadsheet formulas, polynomial inequalities), `engine/solvers.ts`, `engine/formulas.ts`, and `engine/graphEngine.ts` (compiled curve sampling, pan/zoom, bisection-refined roots/intersections, trace snapping). Matrix and Complex Matrix share `MatrixPanel` keyed by mode (`isComplexMode`); Table and Graph share `fxExpr`/`gxExpr` lifted into `App.tsx` (Graph adds `hxExpr`), and `App.tsx` offers `onSendToGraph` when `detectExpressionVariables(expression)` contains `x`.
+
+## Conventions & gotchas
+- `tsconfig.app.json` enables `verbatimModuleSyntax`, `erasableSyntaxOnly`, `noUnusedLocals`, `noUnusedParameters`: use `import type` for type-only imports and avoid TS enums / parameter properties.
+- LocalStorage keys are `fx991ex_pwa_history_v1`, `fx991ex_pwa_settings_v1`, `fx991ex_pwa_scope_v1`, `fx991ex_pwa_funcs_v1` (in `App.tsx`) and `fx991ex_pwa_formulas_v1` (`FORMULAS_STORAGE_KEY` in `engine/formulas.ts`). Variable scope uses custom `__type: 'Complex' | 'Unit'` markers via `serializeScope`/`deserializeScope`. `engine/formulas.ts` seeds `par` and `xc` on first load and provides `getFormulaHint(expression, formulas)`; `buildScope` compiles every saved formula into the evaluation scope so custom functions work in Calculate/live preview, Solve, Table, Graph, and calculus (`∫`, `d/dx`, `Σ`).
+- `README.md` is still the untouched Vite starter template — not project documentation. `src.zip` and `fx-570_991EX_EN.pdf` in the root are reference artifacts, not build inputs.
+- `index.html` locks viewport zoom (`user-scalable=no`, `viewport-fit=cover`); `src/index.css` imports Tailwind 4 and `katex/dist/katex.min.css` and defines the blinking LCD cursor used by `engine/latexConverter.ts`.

@@ -1,0 +1,7 @@
+<?xml version='1.0' encoding='utf-8'?>
+<resources>
+    <string name="app_name">CalcLab</string>
+    <string name="title_activity_main">CalcLab</string>
+    <string name="package_name">com.arko.calclab</string>
+    <string name="custom_url_scheme">com.arko.calclab</string>
+</resources>

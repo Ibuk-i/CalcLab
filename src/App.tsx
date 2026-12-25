@@ -1,0 +1,832 @@
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { ConstOverlay } from './components/ConstOverlay';
+import { ConvOverlay } from './components/ConvOverlay';
+import { Keypad } from './components/Keypad';
+import { LcdPanel, type DisplayFormat } from './components/LcdPanel';
+import { MenuOverlay } from './components/MenuOverlay';
+import { OptnOverlay } from './components/OptnOverlay';
+import { SolveCalcBar } from './components/SolveCalcBar';
+import { UnitChipBar } from './components/UnitChipBar';
+import { VariableInspector } from './components/VariableInspector';
+import { BaseNPanel } from './modes/BaseNMode';
+import { EquationPanel, InequalityPanel, RatioPanel } from './modes/EquationIneqMode';
+import { FormulasPanel } from './modes/FormulasMode';
+import { GraphPanel } from './modes/GraphMode';
+import { MathBoxPanel } from './modes/MathBoxMode';
+import { MatrixPanel } from './modes/MatrixMode';
+import { SpreadsheetPanel } from './modes/SpreadsheetMode';
+import { DistributionPanel, StatisticsPanel } from './modes/StatsDistMode';
+import { TablePanel } from './modes/TableMode';
+import { VectorPanel } from './modes/VectorMode';
+import { getFormulaHint, loadFormulas, saveFormulas } from './engine/formulas';
+import { deserializeScope, detectExpressionVariables, evaluateExpression, serializeScope } from './engine/mathEngine';
+import type { ModeBridgeHandlers } from './engine/matrixVectorEngine';
+import type { AngleUnit, CalcMode, CustomFormula, HistoryEntry, ResultDisplay, VariableScope } from './engine/types';
+import { useActiveInput } from './hooks/useActiveInput';
+
+const HISTORY_STORAGE_KEY = 'fx991ex_pwa_history_v1';
+const SETTINGS_STORAGE_KEY = 'fx991ex_pwa_settings_v1';
+const SCOPE_STORAGE_KEY = 'fx991ex_pwa_scope_v1';
+const FUNC_STORAGE_KEY = 'fx991ex_pwa_funcs_v1';
+
+export function App() {
+  const [expression, setExpression] = useState<string>('');
+  const [cursorPos, setCursorPos] = useState<number>(0);
+  const [committedResult, setCommittedResult] = useState<ResultDisplay | null>(null);
+  const [angleUnit, setAngleUnit] = useState<AngleUnit>(() => {
+    try {
+      const saved = localStorage.getItem(SETTINGS_STORAGE_KEY);
+      if (saved) return JSON.parse(saved).angleUnit ?? 'DEG';
+    } catch {
+      // ignore
+    }
+    return 'DEG';
+  });
+  const [mode, setMode] = useState<CalcMode>('CALCULATE');
+  const [shiftActive, setShiftActive] = useState(false);
+  const [alphaActive, setAlphaActive] = useState(false);
+  const [displayFormat, setDisplayFormat] = useState<DisplayFormat>('DEC');
+  const [menuOpen, setMenuOpen] = useState(false);
+  const [optnOpen, setOptnOpen] = useState(false);
+  const [unitBarOpen, setUnitBarOpen] = useState(false);
+  const [constOpen, setConstOpen] = useState(false);
+  const [convOpen, setConvOpen] = useState(false);
+  const [varInspectorMode, setVarInspectorMode] = useState<'STO' | 'RCL' | null>(null);
+  const [solveCalcMode, setSolveCalcMode] = useState<'CALC' | 'SOLVE' | null>(null);
+  const [formulas, setFormulas] = useState<CustomFormula[]>(() => loadFormulas());
+  const [undoStack, setUndoStack] = useState<string[]>([]);
+  const [historyOpen, setHistoryOpen] = useState(false);
+  const [historyNavIdx, setHistoryNavIdx] = useState<number>(-1);
+  const activeInput = useActiveInput();
+  const modeBridgeRef = useRef<ModeBridgeHandlers>({});
+
+  const [fxExpr, setFxExpr] = useState<string>(() => {
+    try {
+      const s = localStorage.getItem(FUNC_STORAGE_KEY);
+      if (s) return JSON.parse(s).fxExpr ?? 'x^2 - 2';
+    } catch { /* ignore */ }
+    return 'x^2 - 2';
+  });
+  const [gxExpr, setGxExpr] = useState<string>(() => {
+    try {
+      const s = localStorage.getItem(FUNC_STORAGE_KEY);
+      if (s) return JSON.parse(s).gxExpr ?? 'x + 1';
+    } catch { /* ignore */ }
+    return 'x + 1';
+  });
+  const [hxExpr, setHxExpr] = useState<string>(() => {
+    try {
+      const s = localStorage.getItem(FUNC_STORAGE_KEY);
+      if (s) return JSON.parse(s).hxExpr ?? '';
+    } catch { /* ignore */ }
+    return '';
+  });
+
+  const [scope, setScope] = useState<VariableScope>(() => {
+    try {
+      const s = localStorage.getItem(SCOPE_STORAGE_KEY);
+      if (s) {
+        return {
+          Ans: 0,
+          A: 0,
+          B: 0,
+          C: 0,
+          D: 0,
+          E: 0,
+          F: 0,
+          x: 0,
+          y: 0,
+          M: 0,
+          ...deserializeScope(s),
+        };
+      }
+    } catch { /* ignore */ }
+    return { Ans: 0, A: 0, B: 0, C: 0, D: 0, E: 0, F: 0, x: 0, y: 0, M: 0 };
+  });
+
+  const [history, setHistory] = useState<HistoryEntry[]>(() => {
+    try {
+      const raw = localStorage.getItem(HISTORY_STORAGE_KEY);
+      if (raw) return JSON.parse(raw) as HistoryEntry[];
+    } catch {
+      // ignore
+    }
+    return [];
+  });
+
+  useEffect(() => {
+    try {
+      localStorage.setItem(HISTORY_STORAGE_KEY, JSON.stringify(history));
+    } catch {
+      // ignore
+    }
+  }, [history]);
+
+  useEffect(() => {
+    try {
+      localStorage.setItem(SETTINGS_STORAGE_KEY, JSON.stringify({ angleUnit }));
+    } catch {
+      // ignore
+    }
+  }, [angleUnit]);
+
+  useEffect(() => {
+    saveFormulas(formulas);
+  }, [formulas]);
+
+  useEffect(() => {
+    try {
+      localStorage.setItem(SCOPE_STORAGE_KEY, serializeScope(scope));
+    } catch { /* ignore */ }
+  }, [scope]);
+
+  useEffect(() => {
+    try {
+      localStorage.setItem(FUNC_STORAGE_KEY, JSON.stringify({ fxExpr, gxExpr, hxExpr }));
+    } catch { /* ignore */ }
+  }, [fxExpr, gxExpr, hxExpr]);
+
+  const isExpressionMode = mode === 'CALCULATE' || mode === 'COMPLEX';
+
+  const parameterHint = useMemo(
+    () => (isExpressionMode ? getFormulaHint(expression, formulas) : null),
+    [expression, formulas, isExpressionMode]
+  );
+
+  const canSendToGraph = isExpressionMode && detectExpressionVariables(expression).includes('x');
+
+  const handleSendToGraph = useCallback(() => {
+    if (!expression.trim()) return;
+    if (!fxExpr.trim()) setFxExpr(expression);
+    else if (!gxExpr.trim()) setGxExpr(expression);
+    else if (!hxExpr.trim()) setHxExpr(expression);
+    else setHxExpr(expression);
+    setMode('GRAPH');
+  }, [expression, fxExpr, gxExpr, hxExpr]);
+
+  const livePreview = useMemo(() => {
+    if (!isExpressionMode || !expression.trim()) return null;
+    try {
+      const res = evaluateExpression(expression, angleUnit, mode, scope, formulas);
+      // Partial or invalid unit expressions stay silent while typing.
+      return res.isError ? null : res;
+    } catch {
+      return null;
+    }
+  }, [expression, angleUnit, mode, scope, formulas, isExpressionMode]);
+
+  const insertToken = useCallback(
+    (token: string) => {
+      setShiftActive(false);
+      setAlphaActive(false);
+      setHistoryNavIdx(-1);
+
+      // Route keypad input into Matrix/Vector Calc screen when applicable
+      if (modeBridgeRef.current.insert?.(token)) {
+        return;
+      }
+
+      // Route keypad input into any focused mode/overlay input box
+      if (activeInput.insertIntoActive(token)) {
+        return;
+      }
+
+      setExpression((prev) => {
+        setUndoStack((u) => [...u.slice(-29), prev]);
+        // If user just pressed = and starts typing an operator, prepend Ans
+        const startsWithOp = /^[+−×÷^²³⁻¹]/.test(token);
+        if (committedResult && !committedResult.isError && prev === '' && startsWithOp) {
+          const next = 'Ans' + token;
+          setCursorPos(next.length);
+          return next;
+        }
+        const before = prev.slice(0, cursorPos);
+        const after = prev.slice(cursorPos);
+        const next = before + token + after;
+        setCursorPos(before.length + token.length);
+        return next;
+      });
+    },
+    [cursorPos, committedResult, activeInput]
+  );
+
+  const handleEvaluate = useCallback((overrideScope?: VariableScope) => {
+    if (!expression.trim()) return;
+    const activeScope = overrideScope ?? scope;
+    const res = evaluateExpression(expression, angleUnit, mode, activeScope, formulas);
+    setCommittedResult(res);
+    setDisplayFormat('DEC');
+    setShiftActive(false);
+    setAlphaActive(false);
+
+    if (!res.isError && res.rawValue !== null) {
+      setScope((prev) => ({ ...prev, ...activeScope, Ans: res.rawValue }));
+      const entry: HistoryEntry = {
+        id: `${Date.now()}-${Math.random().toString(36).slice(2, 7)}`,
+        expression,
+        resultSummary: res.primaryText,
+        rectSummary: res.rectText,
+        polarSummary: res.polarText,
+        mode,
+        angleUnit,
+        timestamp: Date.now(),
+      };
+      setHistory((prev) => [entry, ...prev].slice(0, 80));
+    }
+  }, [expression, angleUnit, mode, scope, formulas]);
+
+  const handleAction = useCallback(
+    (
+      action:
+        | 'EVAL'
+        | 'DEL'
+        | 'AC'
+        | 'MENU'
+        | 'OPTN'
+        | 'UNIT'
+        | 'CONST'
+        | 'CONV'
+        | 'CALC'
+        | 'SOLVE'
+        | 'UNDO'
+        | 'SD'
+        | 'ENG'
+        | 'STO'
+        | 'RCL'
+        | 'M_PLUS'
+        | 'M_MINUS'
+        | 'ANGLE_TOGGLE'
+        | 'LEFT'
+        | 'RIGHT'
+        | 'UP'
+        | 'DOWN'
+        | 'OK'
+    ) => {
+      setShiftActive(false);
+      setAlphaActive(false);
+
+      switch (action) {
+        case 'EVAL':
+          if (activeInput.submitActive()) return;
+          if (modeBridgeRef.current.eval?.()) return;
+          handleEvaluate();
+          break;
+        case 'DEL':
+          if (activeInput.backspaceActive()) return;
+          if (cursorPos > 0) {
+            setUndoStack((u) => [...u.slice(-29), expression]);
+            setExpression((prev) => prev.slice(0, cursorPos - 1) + prev.slice(cursorPos));
+            setCursorPos((p) => Math.max(0, p - 1));
+          }
+          break;
+        case 'UNDO':
+          if (activeInput.undoActive()) return;
+          if (undoStack.length > 0) {
+            const prevExpr = undoStack[undoStack.length - 1];
+            setUndoStack((u) => u.slice(0, -1));
+            setExpression(prevExpr);
+            setCursorPos(prevExpr.length);
+          }
+          break;
+        case 'AC':
+          if (menuOpen) { setMenuOpen(false); return; }
+          if (optnOpen) { setOptnOpen(false); return; }
+          if (unitBarOpen) { setUnitBarOpen(false); return; }
+          if (constOpen) { setConstOpen(false); return; }
+          if (convOpen) { setConvOpen(false); return; }
+          if (varInspectorMode) { setVarInspectorMode(null); return; }
+          if (solveCalcMode) { setSolveCalcMode(null); return; }
+          if (modeBridgeRef.current.ac?.()) return;
+          if (activeInput.clearActiveValue()) return;
+          setUndoStack((u) => [...u.slice(-29), expression]);
+          setExpression('');
+          setCursorPos(0);
+          setCommittedResult(null);
+          setDisplayFormat('DEC');
+          setHistoryNavIdx(-1);
+          break;
+        case 'MENU':
+          setOptnOpen(false); setUnitBarOpen(false); setConstOpen(false); setConvOpen(false); setVarInspectorMode(null);
+          setMenuOpen((o) => !o);
+          break;
+        case 'OPTN':
+          setMenuOpen(false); setUnitBarOpen(false); setConstOpen(false); setConvOpen(false); setVarInspectorMode(null);
+          setOptnOpen((o) => !o);
+          break;
+        case 'UNIT':
+          setMenuOpen(false); setOptnOpen(false); setConstOpen(false); setConvOpen(false); setVarInspectorMode(null);
+          setUnitBarOpen((o) => !o);
+          break;
+        case 'CONST':
+          setMenuOpen(false); setOptnOpen(false); setUnitBarOpen(false); setConvOpen(false); setVarInspectorMode(null);
+          setConstOpen((o) => !o);
+          break;
+        case 'CONV':
+          setMenuOpen(false); setOptnOpen(false); setUnitBarOpen(false); setConstOpen(false); setVarInspectorMode(null);
+          setConvOpen((o) => !o);
+          break;
+        case 'CALC':
+          setSolveCalcMode((m) => (m === 'CALC' ? null : 'CALC'));
+          break;
+        case 'SOLVE':
+          setSolveCalcMode((m) => (m === 'SOLVE' ? null : 'SOLVE'));
+          break;
+        case 'STO':
+          setMenuOpen(false); setOptnOpen(false); setUnitBarOpen(false); setConstOpen(false); setConvOpen(false);
+          setVarInspectorMode((m) => (m === 'STO' ? null : 'STO'));
+          break;
+        case 'RCL':
+          setMenuOpen(false); setOptnOpen(false); setUnitBarOpen(false); setConstOpen(false); setConvOpen(false);
+          setVarInspectorMode((m) => (m === 'RCL' ? null : 'RCL'));
+          break;
+        case 'M_PLUS': {
+          const val = committedResult && !committedResult.isError ? committedResult.rawValue : livePreview?.rawValue;
+          if (typeof val === 'number' && Number.isFinite(val)) {
+            setScope((prev) => ({ ...prev, M: (Number(prev.M) || 0) + val }));
+          }
+          break;
+        }
+        case 'M_MINUS': {
+          const val = committedResult && !committedResult.isError ? committedResult.rawValue : livePreview?.rawValue;
+          if (typeof val === 'number' && Number.isFinite(val)) {
+            setScope((prev) => ({ ...prev, M: (Number(prev.M) || 0) - val }));
+          }
+          break;
+        }
+        case 'SD':
+          setDisplayFormat((prev) => {
+            if (prev === 'DEC') return committedResult?.exactLatex ? 'EXACT' : 'DEC';
+            if (prev === 'EXACT') return committedResult?.mixedLatex ? 'MIXED' : 'DEC';
+            return 'DEC';
+          });
+          break;
+        case 'ENG':
+          setDisplayFormat((prev) => (prev === 'ENG' ? 'DEC' : 'ENG'));
+          break;
+        case 'ANGLE_TOGGLE':
+          setAngleUnit((u) => (u === 'DEG' ? 'RAD' : 'DEG'));
+          break;
+        case 'LEFT':
+          if (activeInput.moveActiveCursor(-1)) return;
+          setCursorPos((p) => Math.max(0, p - 1));
+          break;
+        case 'RIGHT':
+          if (activeInput.moveActiveCursor(1)) return;
+          setCursorPos((p) => Math.min(expression.length, p + 1));
+          break;
+        case 'UP':
+          if (history.length > 0) {
+            const nextIdx = Math.min(history.length - 1, historyNavIdx + 1);
+            setHistoryNavIdx(nextIdx);
+            const expr = history[nextIdx].expression;
+            setExpression(expr);
+            setCursorPos(expr.length);
+          }
+          break;
+        case 'DOWN':
+          if (historyNavIdx > 0) {
+            const nextIdx = historyNavIdx - 1;
+            setHistoryNavIdx(nextIdx);
+            const expr = history[nextIdx].expression;
+            setExpression(expr);
+            setCursorPos(expr.length);
+          } else if (historyNavIdx === 0) {
+            setHistoryNavIdx(-1);
+            setExpression('');
+            setCursorPos(0);
+          }
+          break;
+        case 'OK':
+          if (menuOpen) setMenuOpen(false);
+          else if (activeInput.submitActive()) return;
+          else if (modeBridgeRef.current.eval?.()) return;
+          else handleEvaluate();
+          break;
+      }
+    },
+    [
+      activeInput,
+      handleEvaluate,
+      cursorPos,
+      menuOpen,
+      optnOpen,
+      unitBarOpen,
+      constOpen,
+      convOpen,
+      varInspectorMode,
+      solveCalcMode,
+      undoStack,
+      expression,
+      committedResult,
+      livePreview,
+      history,
+      historyNavIdx,
+    ]
+  );
+
+  // Physical Keyboard Bindings
+  useEffect(() => {
+    const onKeyDown = (e: KeyboardEvent) => {
+      const target = e.target as HTMLElement | null;
+      if (
+        target &&
+        (target.tagName === 'INPUT' || target.tagName === 'TEXTAREA' || target.isContentEditable)
+      ) {
+        // Don't hijack native typing inside overlays/Matrix/Spreadsheet cells.
+        return;
+      }
+
+      if (menuOpen) {
+        const modeMap: Record<string, CalcMode> = {
+          '1': 'CALCULATE',
+          '2': 'COMPLEX',
+          '3': 'BASE_N',
+          '4': 'MATRIX',
+          '5': 'COMPLEX_MATRIX',
+          '6': 'VECTOR',
+          '7': 'EQUATION',
+          '8': 'FORMULAS',
+          '9': 'STATISTICS',
+          a: 'DISTRIBUTION',
+          b: 'SPREADSHEET',
+          c: 'TABLE',
+          d: 'INEQUALITY',
+          e: 'RATIO',
+          f: 'GRAPH',
+          g: 'MATH_BOX',
+        };
+        const mapped = modeMap[e.key.toLowerCase()];
+        if (mapped) {
+          e.preventDefault();
+          setMode(mapped);
+          setMenuOpen(false);
+          return;
+        }
+        if (e.key === 'Escape') {
+          e.preventDefault();
+          setMenuOpen(false);
+          return;
+        }
+        // Swallow other keys while menu is open (use keypad/menu buttons).
+        if (e.key.length === 1 || e.key === 'Enter' || e.key === 'Backspace') {
+          e.preventDefault();
+          return;
+        }
+      }
+
+      // Global shortcuts (safe outside text inputs).
+      if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'z') {
+        e.preventDefault();
+        handleAction('UNDO');
+        return;
+      }
+
+      if (e.key === 'Escape') {
+        e.preventDefault();
+        handleAction('AC');
+        return;
+      }
+
+      if (e.key === 'Enter' || (e.key === '=' && !e.ctrlKey && !e.metaKey && !e.altKey)) {
+        // "=" evaluates in expression mode; in other modes it can still trigger eval/bridges.
+        e.preventDefault();
+        handleAction('EVAL');
+        return;
+      }
+
+      if (e.key === 'Backspace') {
+        e.preventDefault();
+        handleAction('DEL');
+        return;
+      }
+
+      if (e.key === 'ArrowLeft') {
+        if (!isExpressionMode) return;
+        e.preventDefault();
+        handleAction('LEFT');
+        return;
+      }
+      if (e.key === 'ArrowRight') {
+        if (!isExpressionMode) return;
+        e.preventDefault();
+        handleAction('RIGHT');
+        return;
+      }
+      if (e.key === 'ArrowUp') {
+        if (!isExpressionMode) return;
+        e.preventDefault();
+        handleAction('UP');
+        return;
+      }
+      if (e.key === 'ArrowDown') {
+        if (!isExpressionMode) return;
+        e.preventDefault();
+        handleAction('DOWN');
+        return;
+      }
+
+      // Character/math input goes to the main expression only in expression modes.
+      // (Mode panels with their own inputs are protected by the focused-input guard above.)
+      if (!isExpressionMode) return;
+      if (e.ctrlKey || e.metaKey || e.altKey) return;
+
+      if (e.key === '*') {
+        e.preventDefault();
+        insertToken('×');
+      } else if (e.key === '/') {
+        e.preventDefault();
+        insertToken('÷');
+      } else if (e.key === '-') {
+        e.preventDefault();
+        insertToken('−');
+      } else if (e.key === '<' || e.key === '@') {
+        e.preventDefault();
+        insertToken('∠');
+      } else if (/^[0-9a-zA-Z.+(),^ ]$/.test(e.key)) {
+        e.preventDefault();
+        insertToken(e.key);
+      }
+    };
+
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [menuOpen, isExpressionMode, handleAction, insertToken]);
+
+  const renderModePanel = () => {
+    if (mode === 'BASE_N') {
+      return (
+        <BaseNPanel
+          bridgeRef={modeBridgeRef}
+          onOpenOptn={() => setOptnOpen(true)}
+        />
+      );
+    }
+    if (mode === 'MATRIX') {
+      return (
+        <MatrixPanel
+          key="MATRIX"
+          isComplexMode={false}
+          angleUnit={angleUnit}
+          bridgeRef={modeBridgeRef}
+          onOpenOptn={() => setOptnOpen(true)}
+        />
+      );
+    }
+    if (mode === 'COMPLEX_MATRIX') {
+      return (
+        <MatrixPanel
+          key="COMPLEX_MATRIX"
+          isComplexMode={true}
+          angleUnit={angleUnit}
+          bridgeRef={modeBridgeRef}
+          onOpenOptn={() => setOptnOpen(true)}
+        />
+      );
+    }
+    if (mode === 'VECTOR') {
+      return (
+        <VectorPanel
+          angleUnit={angleUnit}
+          bridgeRef={modeBridgeRef}
+          onOpenOptn={() => setOptnOpen(true)}
+        />
+      );
+    }
+    if (mode === 'EQUATION') return <EquationPanel angleUnit={angleUnit} />;
+    if (mode === 'FORMULAS') {
+      return (
+        <FormulasPanel
+          formulas={formulas}
+          angleUnit={angleUnit}
+          onSaveFormula={(f) =>
+            setFormulas((prev) => {
+              const exists = prev.some((p) => p.id === f.id);
+              return exists ? prev.map((p) => (p.id === f.id ? f : p)) : [...prev, f];
+            })
+          }
+          onDeleteFormula={(id) =>
+            setFormulas((prev) => prev.filter((p) => p.id !== id))
+          }
+          onInsertIntoCalculate={(fnCallPrefix) => {
+            modeBridgeRef.current = {};
+            activeInput.clearActiveInput();
+            setMode('CALCULATE');
+            insertToken(fnCallPrefix);
+          }}
+        />
+      );
+    }
+    if (mode === 'STATISTICS') return <StatisticsPanel />;
+    if (mode === 'DISTRIBUTION') return <DistributionPanel />;
+    if (mode === 'SPREADSHEET') return <SpreadsheetPanel />;
+    if (mode === 'TABLE') {
+      return (
+        <TablePanel
+          fxExpr={fxExpr}
+          gxExpr={gxExpr}
+          onChangeFx={setFxExpr}
+          onChangeGx={setGxExpr}
+          angleUnit={angleUnit}
+          scope={scope}
+          formulas={formulas}
+        />
+      );
+    }
+    if (mode === 'INEQUALITY') return <InequalityPanel />;
+    if (mode === 'RATIO') return <RatioPanel />;
+    if (mode === 'GRAPH') {
+      return (
+        <GraphPanel
+          fxExpr={fxExpr}
+          gxExpr={gxExpr}
+          hxExpr={hxExpr}
+          onChangeFx={setFxExpr}
+          onChangeGx={setGxExpr}
+          onChangeHx={setHxExpr}
+          angleUnit={angleUnit}
+          scope={scope}
+          formulas={formulas}
+        />
+      );
+    }
+    if (mode === 'MATH_BOX') return <MathBoxPanel />;
+    return undefined;
+  };
+
+  return (
+    <div className="min-h-screen w-full bg-[#090b0f] flex items-center justify-center p-2 sm:p-4">
+      <div className="w-full max-w-[440px] flex flex-col gap-3 rounded-2xl bg-[#11141a] border border-slate-800/80 p-3 sm:p-4 shadow-[0_20px_50px_rgba(0,0,0,0.6)]">
+        {/* Brand Header */}
+        <div className="flex items-center justify-between px-1 select-none">
+          <div className="flex items-baseline gap-2">
+            <span className="text-xs font-bold tracking-[0.22em] uppercase text-slate-200">
+              CalcLab
+            </span>
+            <span className="text-[10px] font-mono text-emerald-400/85">Scientific Calculator</span>
+          </div>
+          <span className="text-[10px] font-mono text-slate-500">Natural-V.P.A.M.</span>
+        </div>
+
+        {/* Top LCD Panel + Overlays */}
+        <div className="relative">
+          <LcdPanel
+            expression={expression}
+            cursorPos={cursorPos}
+            livePreview={livePreview}
+            committedResult={committedResult}
+            angleUnit={angleUnit}
+            onToggleAngle={() => setAngleUnit((u) => (u === 'DEG' ? 'RAD' : 'DEG'))}
+            mode={mode}
+            shiftActive={shiftActive}
+            alphaActive={alphaActive}
+            displayFormat={displayFormat}
+            history={history}
+            historyOpen={historyOpen}
+            onToggleHistory={() => setHistoryOpen((o) => !o)}
+            onSelectHistory={(expr) => {
+              activeInput.clearActiveInput();
+              setMode('CALCULATE');
+              setUndoStack((u) => [...u.slice(-29), expression]);
+              setExpression(expr);
+              setCursorPos(expr.length);
+              setCommittedResult(null);
+              setDisplayFormat('DEC');
+              setHistoryNavIdx(-1);
+            }}
+            onSelectResult={(value) => {
+              activeInput.clearActiveInput();
+              setMode('CALCULATE');
+              setUndoStack((u) => [...u.slice(-29), expression]);
+              setExpression(value);
+              setCursorPos(value.length);
+              setCommittedResult(null);
+              setDisplayFormat('DEC');
+              setHistoryNavIdx(-1);
+            }}
+            onUpdateHistoryLabel={(id, label) =>
+              setHistory((prev) => prev.map((h) => (h.id === id ? { ...h, label } : h)))
+            }
+            onDeleteHistory={(id) =>
+              setHistory((prev) => prev.filter((h) => h.id !== id))
+            }
+            onClearHistory={() => setHistory([])}
+            onOpenMenu={() => setMenuOpen(true)}
+            onFocusMainDisplay={() => activeInput.clearActiveInput()}
+            parameterHint={parameterHint}
+            onSendToGraph={canSendToGraph ? handleSendToGraph : undefined}
+            activeHistoryIndex={historyOpen ? historyNavIdx : -1}
+          >
+            {renderModePanel()}
+          </LcdPanel>
+
+          {menuOpen && (
+            <MenuOverlay
+              currentMode={mode}
+              onSelectMode={(m) => {
+                setMode(m);
+                setMenuOpen(false);
+              }}
+              onClose={() => setMenuOpen(false)}
+            />
+          )}
+
+          {optnOpen && (
+            <OptnOverlay
+              mode={mode}
+              onInsert={(tok) => insertToken(tok)}
+              onMatrixOptn={(action) => modeBridgeRef.current.matrixOptn?.(action)}
+              onVectorOptn={(action) => modeBridgeRef.current.vectorOptn?.(action)}
+              onBaseNOptn={(action) => modeBridgeRef.current.baseNOptn?.(action)}
+              onOpenUnitBar={() => {
+                setOptnOpen(false);
+                setUnitBarOpen(true);
+              }}
+              onClose={() => setOptnOpen(false)}
+            />
+          )}
+
+          {unitBarOpen && (
+            <UnitChipBar
+              onInsert={(tok) => insertToken(tok)}
+              onClose={() => setUnitBarOpen(false)}
+            />
+          )}
+
+          {constOpen && (
+            <ConstOverlay
+              onInsert={(tok) => insertToken(tok)}
+              onClose={() => setConstOpen(false)}
+            />
+          )}
+
+          {convOpen && (
+            <ConvOverlay
+              onInsert={(tok) => insertToken(tok)}
+              onClose={() => setConvOpen(false)}
+            />
+          )}
+
+          {varInspectorMode && (
+            <VariableInspector
+              mode={varInspectorMode}
+              scope={scope}
+              angleUnit={angleUnit}
+              committedResult={committedResult}
+              fxExpr={fxExpr}
+              gxExpr={gxExpr}
+              onStoreVar={(name) => {
+                if (committedResult && !committedResult.isError && committedResult.rawValue !== null) {
+                  setScope((prev) => ({ ...prev, [name]: committedResult.rawValue }));
+                }
+                setVarInspectorMode(null);
+              }}
+              onRecallVar={(name) => {
+                insertToken(name);
+                setVarInspectorMode(null);
+              }}
+              onEditVar={(name, val) => setScope((prev) => ({ ...prev, [name]: val }))}
+              onClearAll={() =>
+                setScope({ Ans: 0, A: 0, B: 0, C: 0, D: 0, E: 0, F: 0, x: 0, y: 0, M: 0 })
+              }
+              onClose={() => setVarInspectorMode(null)}
+            />
+          )}
+        </div>
+
+        {/* Multi-Variable CALC / Newton-Raphson SOLVE Bar */}
+        {solveCalcMode && (
+          <SolveCalcBar
+            key={solveCalcMode}
+            mode={solveCalcMode}
+            calcMode={mode}
+            expression={expression}
+            angleUnit={angleUnit}
+            scope={scope}
+            formulas={formulas}
+            onUpdateScope={(updates) => setScope((prev) => ({ ...prev, ...updates }))}
+            onEvaluateWithVars={(overrideScope) => handleEvaluate(overrideScope)}
+            onClose={() => setSolveCalcMode(null)}
+          />
+        )}
+
+        {/* 991EX-Style Tactile Keypad */}
+        <Keypad
+          shiftActive={shiftActive}
+          alphaActive={alphaActive}
+          onToggleShift={() => {
+            setShiftActive((s) => !s);
+            setAlphaActive(false);
+          }}
+          onToggleAlpha={() => {
+            setAlphaActive((a) => !a);
+            setShiftActive(false);
+          }}
+          onInsert={insertToken}
+          onAction={handleAction}
+        />
+      </div>
+    </div>
+  );
+}
+
+export default App;

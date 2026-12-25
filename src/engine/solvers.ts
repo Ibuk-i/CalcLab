@@ -1,0 +1,234 @@
+import { type Complex } from 'mathjs';
+import { cleanZero, formatComplexDual, formatNum, math, normalizeOperators } from './mathEngine';
+import type { AngleUnit, BaseType } from './types';
+
+/* -------------------------------------------------------------------------- */
+/*                                Base-N Solver                               */
+/* -------------------------------------------------------------------------- */
+
+export function parseBaseN(input: string, base: BaseType): number | null {
+  const clean = input.trim().toUpperCase();
+  if (!clean) return 0;
+  const radix = base === 'DEC' ? 10 : base === 'HEX' ? 16 : base === 'BIN' ? 2 : 8;
+  const validPattern =
+    base === 'DEC'
+      ? /^-?[0-9]+$/
+      : base === 'HEX'
+        ? /^-?[0-9A-F]+$/
+        : base === 'BIN'
+          ? /^-?[01]+$/
+          : /^-?[0-7]+$/;
+  if (!validPattern.test(clean)) return null;
+  const val = parseInt(clean, radix);
+  return Number.isNaN(val) ? null : val | 0; // 32-bit signed integer like 991EX
+}
+
+export function formatBaseN(val: number, base: BaseType): string {
+  const int32 = val | 0;
+  if (base === 'DEC') return int32.toString(10);
+  const u32 = int32 >>> 0;
+  if (base === 'HEX') return u32.toString(16).toUpperCase();
+  if (base === 'BIN') return u32.toString(2);
+  return u32.toString(8);
+}
+
+/* -------------------------------------------------------------------------- */
+/*                          Matrix & Complex Matrix                           */
+/* -------------------------------------------------------------------------- */
+
+export function parseCellToComplex(cell: string, angleUnit: AngleUnit): Complex {
+  const trimmed = cell.trim();
+  if (!trimmed) return math.complex(0, 0);
+  const toRad = (x: number) => (angleUnit === 'DEG' ? (x * Math.PI) / 180 : x);
+  const normalized = normalizeOperators(trimmed);
+  let val: unknown;
+  try {
+    val = math.evaluate(normalized, {
+      phasor: (r: number, theta: number) => math.complex({ r: Number(r), phi: toRad(Number(theta)) }),
+    });
+  } catch {
+    throw new Error(`Syntax ERROR: invalid cell "${cell}" (use 3, 3+4i, 3+j4, or 10∠-30)`);
+  }
+  if (math.isComplex(val)) return val as Complex;
+  if (typeof val === 'number' && Number.isFinite(val)) return math.complex(val, 0);
+  throw new Error(`Syntax ERROR: invalid cell "${cell}" (use 3, 3+4i, 3+j4, or 10∠-30)`);
+}
+
+export function parseColumnVector(cells: string[], angleUnit: AngleUnit): Complex[] {
+  return cells.map((c) => parseCellToComplex(c, angleUnit));
+}
+
+export function parseMatrixCells(cells: string[][], angleUnit: AngleUnit): Complex[][] {
+  return cells.map((row) => row.map((c) => parseCellToComplex(c, angleUnit)));
+}
+
+export interface MatrixResultCell {
+  rect: string;
+  polar: string;
+  isComplex: boolean;
+}
+
+export function formatMatrixResult(mat: unknown, angleUnit: AngleUnit): MatrixResultCell[][] {
+  const arr = (math.isMatrix(mat) ? mat.toArray() : mat) as unknown[];
+  const rows = Array.isArray(arr[0]) ? (arr as unknown[][]) : [arr];
+  return rows.map((row) =>
+    row.map((entry) => {
+      if (math.isComplex(entry)) {
+        const c = entry as Complex;
+        const hasIm = Math.abs(c.im) > 1e-10;
+        const dual = formatComplexDual(c, angleUnit);
+        return {
+          rect: dual.rectText,
+          polar: dual.polarText,
+          isComplex: hasIm,
+        };
+      }
+      const n = cleanZero(Number(entry));
+      return {
+        rect: formatNum(n, 6),
+        polar: `${formatNum(Math.abs(n), 6)} ∠ ${n < 0 ? (angleUnit === 'DEG' ? '180°' : '3.1416 rad') : angleUnit === 'DEG' ? '0°' : '0 rad'}`,
+        isComplex: false,
+      };
+    })
+  );
+}
+
+/* -------------------------------------------------------------------------- */
+/*                               Vector Solver                                */
+/* -------------------------------------------------------------------------- */
+
+export function evaluateVectorOp(
+  a: number[],
+  b: number[],
+  op: 'ADD' | 'SUB' | 'DOT' | 'CROSS' | 'MAG_A' | 'UNIT_A' | 'ANGLE',
+  angleUnit: AngleUnit
+): { label: string; value: string } {
+  if (op === 'ADD') {
+    const res = a.map((v, i) => formatNum(v + (b[i] ?? 0)));
+    return { label: 'VctA + VctB', value: `[ ${res.join(', ')} ]` };
+  }
+  if (op === 'SUB') {
+    const res = a.map((v, i) => formatNum(v - (b[i] ?? 0)));
+    return { label: 'VctA − VctB', value: `[ ${res.join(', ')} ]` };
+  }
+  if (op === 'DOT') {
+    const dot = a.reduce((acc, v, i) => acc + v * (b[i] ?? 0), 0);
+    return { label: 'VctA · VctB', value: formatNum(dot) };
+  }
+  if (op === 'CROSS') {
+    const a3 = [a[0] ?? 0, a[1] ?? 0, a[2] ?? 0];
+    const b3 = [b[0] ?? 0, b[1] ?? 0, b[2] ?? 0];
+    const cx = a3[1] * b3[2] - a3[2] * b3[1];
+    const cy = a3[2] * b3[0] - a3[0] * b3[2];
+    const cz = a3[0] * b3[1] - a3[1] * b3[0];
+    return { label: 'VctA × VctB', value: `[ ${formatNum(cx)}, ${formatNum(cy)}, ${formatNum(cz)} ]` };
+  }
+  if (op === 'MAG_A') {
+    const mag = Math.hypot(...a);
+    return { label: '|VctA|', value: formatNum(mag) };
+  }
+  if (op === 'UNIT_A') {
+    const mag = Math.hypot(...a);
+    if (mag === 0) return { label: 'Unit(VctA)', value: 'Math ERROR' };
+    const unit = a.map((v) => formatNum(v / mag, 5));
+    return { label: 'Unit(VctA)', value: `[ ${unit.join(', ')} ]` };
+  }
+  // ANGLE
+  const magA = Math.hypot(...a);
+  const magB = Math.hypot(...b);
+  if (magA === 0 || magB === 0) return { label: '∠(VctA, VctB)', value: 'Math ERROR' };
+  const dot = a.reduce((acc, v, i) => acc + v * (b[i] ?? 0), 0);
+  const cosT = Math.max(-1, Math.min(1, dot / (magA * magB)));
+  const rad = Math.acos(cosT);
+  const val = angleUnit === 'DEG' ? `${formatNum((rad * 180) / Math.PI)}°` : `${formatNum(rad)} rad`;
+  return { label: '∠(VctA, VctB)', value: val };
+}
+
+/* -------------------------------------------------------------------------- */
+/*                              Equation Solver                               */
+/* -------------------------------------------------------------------------- */
+
+/**
+ * Solve linear system A * x = b using math.lusolve
+ */
+export function solveLinearSystem(A: number[][], b: number[]): string[] {
+  const sol = math.lusolve(A, b) as number[][];
+  return sol.map((row) => formatNum(cleanZero(row[0]), 8));
+}
+
+/**
+ * Solve polynomial a_n x^n + ... + a_0 = 0 using Durand-Kerner method.
+ * coeffs[0] is leading coefficient a_n.
+ */
+export function solvePolynomial(coeffs: number[], angleUnit: AngleUnit): { rect: string; polar: string; isComplex: boolean }[] {
+  // Strip leading zeros
+  let c = [...coeffs];
+  while (c.length > 1 && Math.abs(c[0]) < 1e-12) {
+    c.shift();
+  }
+  const deg = c.length - 1;
+  if (deg <= 0) return [];
+
+  // Normalize monic polynomial
+  const lead = c[0];
+  const monic = c.map((v) => v / lead);
+
+  if (deg === 1) {
+    const r = math.complex(-monic[1], 0);
+    const dual = formatComplexDual(r, angleUnit);
+    return [{ rect: dual.rectText, polar: dual.polarText, isComplex: false }];
+  }
+
+  if (deg === 2) {
+    const b = monic[1];
+    const d = monic[2];
+    const disc = b * b - 4 * d;
+    const roots: Complex[] =
+      disc >= 0
+        ? [math.complex((-b + Math.sqrt(disc)) / 2, 0), math.complex((-b - Math.sqrt(disc)) / 2, 0)]
+        : [math.complex(-b / 2, Math.sqrt(-disc) / 2), math.complex(-b / 2, -Math.sqrt(-disc) / 2)];
+    return roots.map((r) => {
+      const dual = formatComplexDual(r, angleUnit);
+      return { rect: dual.rectText, polar: dual.polarText, isComplex: Math.abs(r.im) > 1e-10 };
+    });
+  }
+
+  // Durand-Kerner for degree 3+
+  const roots: Complex[] = [];
+  for (let k = 0; k < deg; k++) {
+    const angle = (2 * Math.PI * k) / deg + 0.37;
+    const radius = 1 + Math.max(...monic.slice(1).map(Math.abs)) * 0.25;
+    roots.push(math.complex(radius * Math.cos(angle), radius * Math.sin(angle)));
+  }
+
+  const evalPoly = (z: Complex): Complex => {
+    let acc = math.complex(monic[0], 0);
+    for (let i = 1; i < monic.length; i++) {
+      acc = math.add(math.multiply(acc, z), monic[i]) as Complex;
+    }
+    return acc;
+  };
+
+  for (let iter = 0; iter < 120; iter++) {
+    let maxStep = 0;
+    for (let i = 0; i < deg; i++) {
+      let denom = math.complex(1, 0);
+      for (let j = 0; j < deg; j++) {
+        if (i !== j) {
+          denom = math.multiply(denom, math.subtract(roots[i], roots[j])) as Complex;
+        }
+      }
+      const pVal = evalPoly(roots[i]);
+      const delta = math.divide(pVal, denom) as Complex;
+      roots[i] = math.subtract(roots[i], delta) as Complex;
+      maxStep = Math.max(maxStep, Math.hypot(delta.re, delta.im));
+    }
+    if (maxStep < 1e-12) break;
+  }
+
+  return roots.map((r) => {
+    const cleanR = math.complex(cleanZero(r.re), Math.abs(r.im) < 1e-9 ? 0 : r.im);
+    const dual = formatComplexDual(cleanR, angleUnit);
+    return { rect: dual.rectText, polar: dual.polarText, isComplex: Math.abs(cleanR.im) > 1e-9 };
+  });
+}
