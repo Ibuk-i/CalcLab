@@ -29,6 +29,11 @@ jobs:
       - name: Setup Android SDK
         uses: android-actions/setup-android@v3
 
+      - name: Install Android SDK components
+        run: |
+          sdkmanager --install "platforms;android-35" "build-tools;35.0.0" "platform-tools"
+          yes | sdkmanager --licenses || true
+
       - name: Install dependencies
         run: npm ci
 
@@ -38,12 +43,18 @@ jobs:
       - name: Sync Capacitor Android
         run: npx cap sync android
 
+      - name: Patch Capacitor Android for CI-compatible Gradle plugin
+        run: |
+          sed -i "s/com.android.tools.build:gradle:9.4.1/com.android.tools.build:gradle:8.7.3/g" node_modules/@capacitor/android/capacitor/build.gradle
+          echo "Patched Capacitor Android build.gradle:"
+          grep "com.android.tools.build:gradle" node_modules/@capacitor/android/capacitor/build.gradle || true
+
       - name: Make gradlew executable
         run: chmod +x android/gradlew
 
       - name: Build debug APK
         working-directory: android
-        run: ./gradlew assembleDebug
+        run: ./gradlew assembleDebug --stacktrace
 
       - name: Upload APK artifact
         uses: actions/upload-artifact@v4
