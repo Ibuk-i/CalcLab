@@ -1,0 +1,18 @@
+{
+  "name": "calclab-electron",
+  "productName": "CalcLab",
+  "private": true,
+  "version": "0.0.0",
+  "description": "Electron platform project for CalcLab.",
+  "main": "build/main.js",
+  "scripts": {
+    "build": "tsc",
+    "start": "electron .",
+    "pack": "npm run build && capacitor-electron vendor && electron-builder --config electron-builder.config.js"
+  },
+  "devDependencies": {
+    "electron": "^43.0.0",
+    "electron-builder": "^26.18.0",
+    "typescript": "^5.5.0"
+  }
+}

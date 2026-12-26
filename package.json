@@ -12,6 +12,7 @@
   },
   "dependencies": {
     "@capacitor/core": "^9.2.0",
+    "@capawesome/capacitor-electron": "^0.2.3",
     "katex": "^0.19.1",
     "lucide-react": "^1.94.0",
     "mathjs": "^15.3.0",
