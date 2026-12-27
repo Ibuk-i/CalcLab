@@ -1,4 +1,5 @@
-import { useContext, useLayoutEffect, useRef, useState } from 'react';
+import { useCallback, useContext, useLayoutEffect, useRef, useState } from 'react';
+import { CameraDialog } from './CameraDialog';
 import { Camera, ImagePlus, LoaderCircle } from 'lucide-react';
 import { extractExpressionFromImage, hasAiConfigured } from '../lib/aiHelper';
 import { OpenAiSettings } from '../lib/aiSettingsContext';
@@ -22,22 +23,27 @@ export function ImageInput({
   onInsert: (value: string) => void;
 }) {
   const settings = useContext(OpenAiSettings);
+  const supportsPreview = typeof navigator.mediaDevices?.getUserMedia === 'function';
   const { request, busy, error, cancel } = useAiRequest();
   const [menu, setMenu] = useState(false);
+  const [pendingPhoto, setPendingPhoto] = useState<File | null>(null);
+  const [camera, setCamera] = useState(false);
+  const closeCamera = useCallback(() => setCamera(false), []);
   const [review, setReview] = useState<{ expression: string; note?: string } | null>(null);
   const previous = useRef(expression);
   useLayoutEffect(() => {
     if (previous.current !== expression) {
       previous.current = expression;
       cancel();
+      setPendingPhoto(null);
+      closeCamera();
       setMenu(false);
       setReview((r) => (r?.expression === expression ? r : null));
     }
-  }, [expression, cancel]);
-  function upload(input: HTMLInputElement) {
-    const file = input.files?.[0];
-    input.value = '';
-    if (!file) return;
+  }, [expression, cancel, closeCamera]);
+  function upload(file: File) {
+    setPendingPhoto(file);
+    closeCamera();
     setMenu(false);
     setReview(null);
     void request(
@@ -47,6 +53,7 @@ export function ImageInput({
         return extractExpressionFromImage(data, file.type, signal);
       },
       (result) => {
+        setPendingPhoto(null);
         setReview(result);
         onInsert(result.expression);
       },
@@ -70,24 +77,56 @@ export function ImageInput({
       {menu && (
         <div className="flex flex-wrap items-center gap-2 w-full text-[11px] text-lab-soft">
           <span>Send a photo to Gemini</span>
-          {['Camera', 'Upload'].map((label, i) => (
-            <label key={label} className={action + ' focus-within:ring-1'}>
-              {i ? <ImagePlus size={13} /> : <Camera size={13} />}
-              {label}
-              <input
-                className="sr-only"
-                type="file"
-                accept="image/*"
-                capture={i ? undefined : 'environment'}
-                onChange={(e) => upload(e.currentTarget)}
-              />
-            </label>
-          ))}
+          {supportsPreview && (
+            <button type="button" className={action} onClick={() => setCamera(true)}>
+              <Camera size={13} />
+              Camera
+            </button>
+          )}
+          {['Camera', 'Upload'].map((label, i) =>
+            !i && supportsPreview ? null : (
+              <label key={label} className={action + ' focus-within:ring-1'}>
+                {i ? <ImagePlus size={13} /> : <Camera size={13} />}
+                {label}
+                <input
+                  className="sr-only"
+                  type="file"
+                  accept="image/*"
+                  capture={i ? undefined : 'environment'}
+                  onChange={(e) => {
+                    const file = e.currentTarget.files?.[0];
+                    e.currentTarget.value = '';
+                    if (file) upload(file);
+                  }}
+                />
+              </label>
+            ),
+          )}
         </div>
       )}
+      {camera && <CameraDialog onClose={closeCamera} onSend={upload} />}
       {(busy || error || review) && (
         <div role="status" className="w-full text-[11px] text-lab-soft break-words">
           {busy ? 'Reading photo…' : error || review?.note || 'Review the expression before calculating.'}
+          {error && pendingPhoto && (
+            <div className="mt-1 flex gap-2">
+              {pendingPhoto.size <= 13 * 1024 * 1024 && (
+                <button type="button" className={action} onClick={() => upload(pendingPhoto)}>
+                  Retry photo
+                </button>
+              )}
+              <button
+                type="button"
+                className={action}
+                onClick={() => {
+                  cancel();
+                  setPendingPhoto(null);
+                }}
+              >
+                Discard
+              </button>
+            </div>
+          )}
         </div>
       )}
     </>

@@ -374,6 +374,9 @@ function isLinearSystem(expression: string) {
   }
 }
 
+const imageSymbols = new Set(['A', 'B', 'C', 'D', 'E', 'F', 'M', 'x', 'y', 'i', 'Ans']);
+const imageScalar = (text: string) => safeScalarExpression(text, [], false, imageSymbols);
+
 export async function extractExpressionFromImage(
   base64Data: string,
   mimeType: string,
@@ -393,14 +396,20 @@ export async function extractExpressionFromImage(
   );
   if (!record(data) || !shortText(data.expression))
     throw new Error('No readable expression found. Try a clearer photo.');
-  let expression = data.expression.trim();
+  let expression = data.expression.trim().replace(/\s*=$/, '');
+  if (/^lusolve\s*\(/.test(expression)) expression = expression.replace(/\s+/g, '');
   let note = shortText(data.note) ? data.note : undefined;
   const sides = expression.split('=');
-  if (sides.length === 2 && sides.every((side) => safeScalarExpression(side))) {
-    expression = '(' + sides[0].trim() + ')-(' + sides[1].trim() + ')';
-    note = 'Equation converted to left minus right. Use SOLVE to find the zero.';
+  if (sides.length === 2 && sides.every(imageScalar)) {
+    if (sides.every((side) => safeScalarExpression(side, [], true))) {
+      expression = sides[0].trim();
+      note = 'Read the left side. Press = to check the answer.';
+    } else {
+      expression = '(' + sides[0].trim() + ')-(' + sides[1].trim() + ')';
+      note = 'Equation converted to left minus right. Use SOLVE to find the zero.';
+    }
   }
-  if (!safeScalarExpression(expression) && !isLinearSystem(expression))
+  if (!imageScalar(expression) && !isLinearSystem(expression))
     throw new Error('Could not verify this expression. Crop to a single problem and try again.');
   return {
     expression,

@@ -151,7 +151,16 @@ test('image transcription sends inline bytes, validates math and handles equatio
   const { evaluateExpression } = await import('../src/engine/mathEngine.ts');
   const result = evaluateExpression(expression, 'DEG', 'CALCULATE');
   assert.equal(result.primaryText, '[[3], [2]]');
-  for (const expression of ['x=2;3', 'lusolve([[1,2]],[3])', 'import(1)', '']) {
+  for (const [input, expected] of [
+    ['12 + 30 =', '12 + 30'],
+    ['12 + 30 = 42', '12 + 30'],
+    ['sin(pi/2)', 'sin(pi/2)'],
+    ['lusolve( [[1, 1], [1, -1]], [5, 1] )', system],
+  ]) {
+    answer({ expression: input });
+    assert.equal((await ai.extractExpressionFromImage('YQ==', 'image/jpeg')).expression, expected);
+  }
+  for (const expression of ['No readable math', 'answer', 'x=2;3', 'lusolve([[1,2]],[3])', 'import(1)', '']) {
     answer({ expression });
     await assert.rejects(ai.extractExpressionFromImage('YQ==', 'image/jpeg'));
   }

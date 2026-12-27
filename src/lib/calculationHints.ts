@@ -68,7 +68,12 @@ const scalarFunctions = new Set([
 
 // Model output is untrusted. Never pass assignments, ranges, accessors, blocks,
 // or arbitrary function calls into the automatic live preview.
-export function safeScalarExpression(text: string, extraFunctions: string[] = [], constantOnly = false) {
+export function safeScalarExpression(
+  text: string,
+  extraFunctions: string[] = [],
+  constantOnly = false,
+  allowedSymbols?: ReadonlySet<string>,
+) {
   if (!text.trim() || text.length > 512 || /[\n\r;#]/.test(text)) return false;
   try {
     const tree = math.parse(normalizeOperators(text));
@@ -84,7 +89,9 @@ export function safeScalarExpression(text: string, extraFunctions: string[] = []
         return;
       if (
         math.isSymbolNode(node) &&
-        ((path === 'fn' && math.isFunctionNode(parent)) || !constantOnly || ['pi', 'e'].includes(node.name))
+        ((path === 'fn' && math.isFunctionNode(parent)) ||
+          ['pi', 'e'].includes(node.name) ||
+          (!constantOnly && (!allowedSymbols || allowedSymbols.has(node.name))))
       )
         return;
       throw new Error('Unsupported expression');

@@ -104,12 +104,12 @@ export function AiSettingsModal({
     setBusy(true);
     setVisible(false);
     try {
-      setGeminiModel(model);
-      setGeminiApiKey(key);
-      onSaved(true);
       const ok = await testGeminiApiKey(key, model, controller.signal);
       if (controller.signal.aborted) return;
       if (!ok) throw new Error('Gemini sent an unexpected reply. Try testing again.');
+      setGeminiModel(model);
+      setGeminiApiKey(key);
+      onSaved(true);
       setConnected(true);
     } catch (error) {
       if (!controller.signal.aborted)
