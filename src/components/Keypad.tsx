@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { useRef } from 'react';
 import { ChevronDown, ChevronLeft, ChevronRight, ChevronUp } from 'lucide-react';
 
 export interface KeypadProps {
@@ -39,12 +39,19 @@ interface SciKeyDef {
   main: string;
   shift?: string;
   alpha?: string;
-  alphaColor?: 'red' | 'blue' | 'purple';
+  alphaColor?: 'red' | 'blue' | 'purple' | 'memory';
   onPress: () => void;
   onShift?: () => void;
   onAlpha?: () => void;
   accent?: 'normal' | 'utility';
 }
+
+const alphaLabelClass = (c?: SciKeyDef['alphaColor']) => {
+  if (c === 'blue') return 'cl-alpha-label--blue';
+  if (c === 'purple') return 'cl-alpha-label--purple';
+  if (c === 'memory') return 'cl-alpha-label--memory';
+  return 'cl-alpha-label';
+};
 
 export const Keypad: React.FC<KeypadProps> = ({
   shiftActive,
@@ -54,6 +61,24 @@ export const Keypad: React.FC<KeypadProps> = ({
   onInsert,
   onAction,
 }) => {
+  const pressedRef = useRef<HTMLButtonElement | null>(null);
+  const clearPressed = () => {
+    pressedRef.current?.classList.remove('is-pressed');
+    pressedRef.current = null;
+  };
+  const setPressed = (target: EventTarget | null) => {
+    const key = target instanceof Element ? target.closest('button.calc-key') : null;
+    if (pressedRef.current && pressedRef.current !== key) {
+      pressedRef.current.classList.remove('is-pressed');
+    }
+    if (key instanceof HTMLButtonElement) {
+      key.classList.add('is-pressed');
+      pressedRef.current = key;
+    } else {
+      pressedRef.current = null;
+    }
+  };
+
   const triggerKey = (def: SciKeyDef) => {
     if (shiftActive && def.onShift) {
       def.onShift();
@@ -64,12 +89,6 @@ export const Keypad: React.FC<KeypadProps> = ({
       return;
     }
     def.onPress();
-  };
-
-  const alphaTextColor = (c?: 'red' | 'blue' | 'purple') => {
-    if (c === 'blue') return 'text-sky-400';
-    if (c === 'purple') return 'text-violet-400';
-    return 'text-rose-400';
   };
 
   // Exact 6x3 lower scientific rows matching Casio fx-991EX photo
@@ -212,38 +231,40 @@ export const Keypad: React.FC<KeypadProps> = ({
       main: 'M+',
       shift: 'M−',
       alpha: 'M',
+      alphaColor: 'memory',
       onPress: () => onAction('M_PLUS'),
       onShift: () => onAction('M_MINUS'),
       onAlpha: () => onInsert('M'),
     },
   ];
 
-  const baseKeyClass =
-    'calc-key select-none cursor-pointer transition-all duration-75 active:translate-y-[1px] active:brightness-90 flex flex-col items-center justify-center rounded-lg border';
-
   const renderSciKey = (k: SciKeyDef) => (
     <button
       key={k.main}
       type="button"
       onClick={() => triggerKey(k)}
-      className={`${baseKeyClass} py-1 px-1 min-h-[40px] shadow-sm ${
-        k.accent === 'utility'
-          ? 'bg-[#1a1f28] hover:bg-[#232a36] border-slate-700/80 text-sky-200'
-          : 'bg-[#161920] hover:bg-[#20242e] border-slate-800 text-slate-100'
+      className={`calc-key calc-key--function cl-fn-key ${
+        k.accent === 'utility' ? 'cl-fn-key--utility' : ''
       }`}
     >
-      <div className="w-full flex justify-between items-center px-0.5 text-[8.5px] font-mono leading-none mb-0.5 min-h-[10px]">
-        <span className="text-amber-400 truncate">{k.shift ?? ''}</span>
-        <span className={`${alphaTextColor(k.alphaColor)} truncate`}>{k.alpha ?? ''}</span>
+      <div className="cl-key-secondaries">
+        <span className="cl-shift-label truncate">{k.shift ?? ''}</span>
+        <span className={`${alphaLabelClass(k.alphaColor)} truncate`}>{k.alpha ?? ''}</span>
       </div>
-      <span className="text-[11px] font-semibold tracking-tight leading-none">{k.main}</span>
+      <span className="cl-fn-key__main">{k.main}</span>
     </button>
   );
 
   return (
     <div
-      className="flex flex-col gap-2 select-none"
+      className={`flex flex-col gap-2 select-none ${
+        shiftActive ? 'cl-keypad--shift' : alphaActive ? 'cl-keypad--alpha' : ''
+      }`}
       onMouseDown={(e) => e.preventDefault()}
+      onPointerDown={(e) => setPressed(e.target)}
+      onPointerUp={clearPressed}
+      onPointerCancel={clearPressed}
+      onPointerLeave={clearPressed}
     >
       {/* Top Control Section: SHIFT, ALPHA | D-PAD | MENU/SETUP, ON/AC */}
       <div className="grid grid-cols-6 items-start gap-1.5">
@@ -252,10 +273,9 @@ export const Keypad: React.FC<KeypadProps> = ({
           <button
             type="button"
             onClick={onToggleShift}
-            className={`${baseKeyClass} h-9 text-[10px] font-bold tracking-wider ${
-              shiftActive
-                ? 'bg-amber-400 text-slate-950 border-amber-300 shadow-[0_0_10px_rgba(251,191,36,0.4)]'
-                : 'bg-[#1a1d24] text-amber-400 border-slate-700/80 hover:bg-[#232730]'
+            aria-pressed={shiftActive}
+            className={`calc-key calc-key--function cl-toggle-key ${
+              shiftActive ? 'cl-toggle-key--shift-on' : 'cl-toggle-key--shift'
             }`}
           >
             SHIFT
@@ -274,10 +294,9 @@ export const Keypad: React.FC<KeypadProps> = ({
           <button
             type="button"
             onClick={onToggleAlpha}
-            className={`${baseKeyClass} h-9 text-[10px] font-bold tracking-wider ${
-              alphaActive
-                ? 'bg-rose-500 text-white border-rose-400 shadow-[0_0_10px_rgba(244,63,94,0.4)]'
-                : 'bg-[#1a1d24] text-rose-400 border-slate-700/80 hover:bg-[#232730]'
+            aria-pressed={alphaActive}
+            className={`calc-key calc-key--function cl-toggle-key ${
+              alphaActive ? 'cl-toggle-key--alpha-on' : 'cl-toggle-key--alpha'
             }`}
           >
             ALPHA
@@ -295,13 +314,13 @@ export const Keypad: React.FC<KeypadProps> = ({
 
         {/* Center 2 columns: Ergonomic D-Pad */}
         <div className="col-span-2 flex items-center justify-center pt-0.5">
-          <div className="grid grid-cols-3 grid-rows-3 gap-0.5 w-full max-w-[120px] h-[78px] p-1 rounded-2xl bg-[#13161c] border border-slate-800/80 shadow-inner">
+          <div className="cl-dpad-well">
             <div />
             <button
               type="button"
               onClick={() => onAction('UP')}
               aria-label="Up"
-              className="calc-key flex items-center justify-center rounded-md bg-[#1f232c] hover:bg-[#2a303c] text-slate-200 active:scale-95 cursor-pointer"
+              className="calc-key calc-key--function cl-dpad-key"
             >
               <ChevronUp className="w-3.5 h-3.5" />
             </button>
@@ -311,14 +330,14 @@ export const Keypad: React.FC<KeypadProps> = ({
               type="button"
               onClick={() => onAction('LEFT')}
               aria-label="Left"
-              className="calc-key flex items-center justify-center rounded-md bg-[#1f232c] hover:bg-[#2a303c] text-slate-200 active:scale-95 cursor-pointer"
+              className="calc-key calc-key--function cl-dpad-key"
             >
               <ChevronLeft className="w-3.5 h-3.5" />
             </button>
             <button
               type="button"
               onClick={() => onAction('OK')}
-              className="calc-key flex items-center justify-center rounded-full bg-emerald-600/25 hover:bg-emerald-600/40 border border-emerald-500/40 text-[9px] font-bold text-emerald-300 active:scale-95 cursor-pointer"
+              className="calc-key calc-key--function cl-dpad-ok"
             >
               OK
             </button>
@@ -326,7 +345,7 @@ export const Keypad: React.FC<KeypadProps> = ({
               type="button"
               onClick={() => onAction('RIGHT')}
               aria-label="Right"
-              className="calc-key flex items-center justify-center rounded-md bg-[#1f232c] hover:bg-[#2a303c] text-slate-200 active:scale-95 cursor-pointer"
+              className="calc-key calc-key--function cl-dpad-key"
             >
               <ChevronRight className="w-3.5 h-3.5" />
             </button>
@@ -336,7 +355,7 @@ export const Keypad: React.FC<KeypadProps> = ({
               type="button"
               onClick={() => onAction('DOWN')}
               aria-label="Down"
-              className="calc-key flex items-center justify-center rounded-md bg-[#1f232c] hover:bg-[#2a303c] text-slate-200 active:scale-95 cursor-pointer"
+              className="calc-key calc-key--function cl-dpad-key"
             >
               <ChevronDown className="w-3.5 h-3.5" />
             </button>
@@ -349,12 +368,10 @@ export const Keypad: React.FC<KeypadProps> = ({
           <button
             type="button"
             onClick={() => (shiftActive ? onAction('ANGLE_TOGGLE') : onAction('MENU'))}
-            className={`${baseKeyClass} h-9 bg-[#1a1d24] hover:bg-[#232730] border-slate-700/80 text-slate-100`}
+            className="calc-key calc-key--function cl-toggle-key"
           >
-            <span className="text-[7.5px] font-mono text-amber-400 leading-none mb-0.5">
-              SETUP
-            </span>
-            <span className="text-[10px] font-bold leading-none">MENU</span>
+            <span className="cl-toggle-key__sup">SETUP</span>
+            <span className="cl-toggle-key__main">MENU</span>
           </button>
           {renderSciKey({
             main: '∫',
@@ -369,7 +386,7 @@ export const Keypad: React.FC<KeypadProps> = ({
           <button
             type="button"
             onClick={() => onAction('AC')}
-            className={`${baseKeyClass} h-9 bg-[#27171a] hover:bg-[#351f24] border-rose-900/60 text-rose-200 text-[10px] font-bold`}
+            className="calc-key calc-key--function calc-key--ac cl-toggle-key"
           >
             ON
           </button>
@@ -391,42 +408,52 @@ export const Keypad: React.FC<KeypadProps> = ({
         <button
           type="button"
           onClick={() => (shiftActive ? onAction('CONST') : onInsert('7'))}
-          className={`${baseKeyClass} h-12 bg-[#232732] hover:bg-[#2d3240] border-slate-700/80 text-white shadow-sm`}
+          className="calc-key calc-key--number cl-num-key"
         >
-          <span className="text-[8px] font-mono text-amber-400 leading-none mb-0.5">CONST</span>
-          <span className="text-base font-semibold leading-none">7</span>
+          <span className="cl-num-key__secondary">
+            <span className="cl-shift-label">CONST</span>
+          </span>
+          <span className="cl-num-key__main cl-num-key__main--digit">7</span>
         </button>
         <button
           type="button"
           onClick={() => (shiftActive ? onAction('CONV') : onInsert('8'))}
-          className={`${baseKeyClass} h-12 bg-[#232732] hover:bg-[#2d3240] border-slate-700/80 text-white shadow-sm`}
+          className="calc-key calc-key--number cl-num-key"
         >
-          <span className="text-[8px] font-mono text-amber-400 leading-none mb-0.5">CONV</span>
-          <span className="text-base font-semibold leading-none">8</span>
+          <span className="cl-num-key__secondary">
+            <span className="cl-shift-label">CONV</span>
+          </span>
+          <span className="cl-num-key__main cl-num-key__main--digit">8</span>
         </button>
         <button
           type="button"
           onClick={() => onInsert('9')}
-          className={`${baseKeyClass} h-12 bg-[#232732] hover:bg-[#2d3240] border-slate-700/80 text-white shadow-sm`}
+          className="calc-key calc-key--number cl-num-key"
         >
-          <span className="text-[8px] font-mono text-amber-400 leading-none mb-0.5">RESET</span>
-          <span className="text-base font-semibold leading-none">9</span>
+          <span className="cl-num-key__secondary">
+            <span className="cl-shift-label">RESET</span>
+          </span>
+          <span className="cl-num-key__main cl-num-key__main--digit">9</span>
         </button>
         <button
           type="button"
           onClick={() => (shiftActive ? onAction('UNDO') : onAction('DEL'))}
-          className={`${baseKeyClass} h-12 bg-[#1e2d4a] hover:bg-[#263a5f] border-sky-700/60 text-sky-100 shadow-sm`}
+          className="calc-key calc-key--function calc-key--del cl-num-key"
         >
-          <span className="text-[8px] font-mono text-amber-400 leading-none mb-0.5">UNDO</span>
-          <span className="text-xs font-bold leading-none">DEL</span>
+          <span className="cl-num-key__secondary">
+            <span className="cl-shift-label">UNDO</span>
+          </span>
+          <span className="cl-num-key__main cl-num-key__main--small">DEL</span>
         </button>
         <button
           type="button"
           onClick={() => onAction('AC')}
-          className={`${baseKeyClass} h-12 bg-[#1e2d4a] hover:bg-[#263a5f] border-sky-700/60 text-sky-100 shadow-sm`}
+          className="calc-key calc-key--function calc-key--ac cl-num-key"
         >
-          <span className="text-[8px] font-mono text-amber-400 leading-none mb-0.5">OFF</span>
-          <span className="text-xs font-bold leading-none">AC</span>
+          <span className="cl-num-key__secondary">
+            <span className="cl-shift-label">OFF</span>
+          </span>
+          <span className="cl-num-key__main cl-num-key__main--small">AC</span>
         </button>
 
         {/* Row 2: 4 5 6 ×(nPr) ÷(nCr) */}
@@ -435,26 +462,30 @@ export const Keypad: React.FC<KeypadProps> = ({
             key={n}
             type="button"
             onClick={() => onInsert(n)}
-            className={`${baseKeyClass} h-12 bg-[#232732] hover:bg-[#2d3240] border-slate-700/80 text-white text-base font-semibold shadow-sm`}
+            className="calc-key calc-key--number cl-num-key"
           >
-            {n}
+            <span className={`cl-num-key__main cl-num-key__main--digit`}>{n}</span>
           </button>
         ))}
         <button
           type="button"
           onClick={() => (shiftActive ? onInsert('nPr(') : onInsert('×'))}
-          className={`${baseKeyClass} h-12 bg-[#1c2029] hover:bg-[#252a36] border-slate-700/80 text-emerald-300 shadow-sm`}
+          className="calc-key calc-key--function cl-num-key"
         >
-          <span className="text-[8px] font-mono text-amber-400 leading-none mb-0.5">nPr</span>
-          <span className="text-lg font-medium leading-none">×</span>
+          <span className="cl-num-key__secondary">
+            <span className="cl-shift-label">nPr</span>
+          </span>
+          <span className="cl-num-key__main cl-num-key__main--operator">×</span>
         </button>
         <button
           type="button"
           onClick={() => (shiftActive ? onInsert('nCr(') : onInsert('÷'))}
-          className={`${baseKeyClass} h-12 bg-[#1c2029] hover:bg-[#252a36] border-slate-700/80 text-emerald-300 shadow-sm`}
+          className="calc-key calc-key--function cl-num-key"
         >
-          <span className="text-[8px] font-mono text-amber-400 leading-none mb-0.5">nCr</span>
-          <span className="text-lg font-medium leading-none">÷</span>
+          <span className="cl-num-key__secondary">
+            <span className="cl-shift-label">nCr</span>
+          </span>
+          <span className="cl-num-key__main cl-num-key__main--operator">÷</span>
         </button>
 
         {/* Row 3: 1 2 3 +(Pol) −(Rec) */}
@@ -463,71 +494,81 @@ export const Keypad: React.FC<KeypadProps> = ({
             key={n}
             type="button"
             onClick={() => onInsert(n)}
-            className={`${baseKeyClass} h-12 bg-[#232732] hover:bg-[#2d3240] border-slate-700/80 text-white text-base font-semibold shadow-sm`}
+            className="calc-key calc-key--number cl-num-key"
           >
-            {n}
+            <span className="cl-num-key__main cl-num-key__main--digit">{n}</span>
           </button>
         ))}
         <button
           type="button"
           onClick={() => onInsert('+')}
-          className={`${baseKeyClass} h-12 bg-[#1c2029] hover:bg-[#252a36] border-slate-700/80 text-emerald-300 shadow-sm`}
+          className="calc-key calc-key--function cl-num-key"
         >
-          <span className="text-[8px] font-mono text-amber-400 leading-none mb-0.5">Pol</span>
-          <span className="text-lg font-medium leading-none">+</span>
+          <span className="cl-num-key__secondary">
+            <span className="cl-shift-label">Pol</span>
+          </span>
+          <span className="cl-num-key__main cl-num-key__main--operator">+</span>
         </button>
         <button
           type="button"
           onClick={() => onInsert('−')}
-          className={`${baseKeyClass} h-12 bg-[#1c2029] hover:bg-[#252a36] border-slate-700/80 text-emerald-300 shadow-sm`}
+          className="calc-key calc-key--function cl-num-key"
         >
-          <span className="text-[8px] font-mono text-amber-400 leading-none mb-0.5">Rec</span>
-          <span className="text-lg font-medium leading-none">−</span>
+          <span className="cl-num-key__secondary">
+            <span className="cl-shift-label">Rec</span>
+          </span>
+          <span className="cl-num-key__main cl-num-key__main--operator">−</span>
         </button>
 
         {/* Row 4: 0 . ×10ˣ(π/e) Ans(%) =(≈) */}
         <button
           type="button"
           onClick={() => onInsert('0')}
-          className={`${baseKeyClass} h-12 bg-[#232732] hover:bg-[#2d3240] border-slate-700/80 text-white text-base font-semibold shadow-sm`}
+          className="calc-key calc-key--number cl-num-key"
         >
-          0
+          <span className="cl-num-key__main cl-num-key__main--digit">0</span>
         </button>
         <button
           type="button"
           onClick={() => onInsert('.')}
-          className={`${baseKeyClass} h-12 bg-[#232732] hover:bg-[#2d3240] border-slate-700/80 text-white text-lg font-bold shadow-sm`}
+          className="calc-key calc-key--number cl-num-key"
         >
-          .
+          <span className="cl-num-key__main cl-num-key__main--dot">.</span>
         </button>
         <button
           type="button"
           onClick={() =>
             shiftActive ? onInsert('π') : alphaActive ? onInsert('e') : onInsert('×10^')
           }
-          className={`${baseKeyClass} h-12 bg-[#1c2029] hover:bg-[#252a36] border-slate-700/80 text-slate-200 shadow-sm`}
+          className="calc-key calc-key--number cl-num-key"
         >
-          <div className="w-full flex justify-between px-1.5 text-[8px] font-mono leading-none mb-0.5">
-            <span className="text-amber-400">π</span>
-            <span className="text-rose-400">e</span>
-          </div>
-          <span className="text-xs font-semibold leading-none">×10ˣ</span>
+          <span className="cl-num-key__secondary">
+            <span className="cl-shift-label">π</span>
+            <span className="cl-alpha-label">e</span>
+          </span>
+          <span className="cl-num-key__main cl-num-key__main--small">×10ˣ</span>
         </button>
         <button
           type="button"
           onClick={() => (shiftActive ? onInsert('/100') : onInsert('Ans'))}
-          className={`${baseKeyClass} h-12 bg-[#1c2029] hover:bg-[#252a36] border-slate-700/80 text-sky-300 shadow-sm`}
+          className="calc-key calc-key--function cl-num-key"
         >
-          <span className="text-[8px] font-mono text-amber-400 leading-none mb-0.5">%</span>
-          <span className="text-xs font-bold leading-none">Ans</span>
+          <span className="cl-num-key__secondary">
+            <span className="cl-shift-label">%</span>
+          </span>
+          <span className="cl-num-key__main cl-num-key__main--small cl-num-key__main--ans">
+            Ans
+          </span>
         </button>
         <button
           type="button"
           onClick={() => onAction('EVAL')}
-          className={`${baseKeyClass} h-12 bg-emerald-600 hover:bg-emerald-500 border-emerald-400/60 text-white shadow-[0_2px_10px_rgba(16,185,129,0.25)]`}
+          className="calc-key calc-key--equals cl-num-key"
         >
-          <span className="text-[8px] font-mono text-amber-200 leading-none mb-0.5">≈</span>
-          <span className="text-lg font-bold leading-none">=</span>
+          <span className="cl-num-key__secondary">
+            <span className="cl-shift-label">≈</span>
+          </span>
+          <span className="cl-num-key__main cl-num-key__main--equals">=</span>
         </button>
       </div>
     </div>

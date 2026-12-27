@@ -31,15 +31,15 @@ export const ConstOverlay: React.FC<ConstOverlayProps> = ({ onInsert, onClose })
   }, [query, category]);
 
   return (
-    <div className="absolute inset-0 z-30 bg-[#08100d]/95 backdrop-blur-sm p-3 flex flex-col rounded-xl border border-amber-500/40">
+    <div className="absolute inset-0 z-30 bg-lab-deep/95 backdrop-blur-sm p-3 flex flex-col rounded-xl border border-lab-accent/40">
       <div className="flex items-center justify-between mb-1.5">
-        <span className="text-xs font-mono font-bold tracking-wider uppercase text-amber-300">
+        <span className="text-xs font-mono font-bold tracking-wider uppercase text-lab-soft">
           CONST (47) — Scientific Constants
         </span>
         <button
           type="button"
           onClick={onClose}
-          className="p-1 rounded-md text-emerald-400 hover:bg-emerald-900/50 cursor-pointer"
+          className="p-1 rounded-md text-lab-ink hover:bg-lab-bar/50 cursor-pointer"
         >
           <X className="w-4 h-4" />
         </button>
@@ -54,8 +54,8 @@ export const ConstOverlay: React.FC<ConstOverlayProps> = ({ onInsert, onClose })
             onClick={() => setCategory(cat)}
             className={`px-1.5 py-0.5 rounded text-[9px] font-mono cursor-pointer border ${
               category === cat
-                ? 'bg-amber-500/25 text-amber-200 border-amber-400/60'
-                : 'bg-[#0d1914] text-emerald-500 border-emerald-900/60 hover:text-emerald-200'
+                ? 'bg-lab-accent/25 text-lab-soft border-lab-accent/60'
+                : 'bg-lab-bar text-lab-ink border-lab-deep/60 hover:text-lab-soft'
             }`}
           >
             {cat}
@@ -64,14 +64,14 @@ export const ConstOverlay: React.FC<ConstOverlayProps> = ({ onInsert, onClose })
       </div>
 
       <div className="relative mb-1.5">
-        <Search className="w-3.5 h-3.5 text-emerald-500 absolute left-2.5 top-1/2 -translate-y-1/2" />
+        <Search className="w-3.5 h-3.5 text-lab-ink absolute left-2.5 top-1/2 -translate-y-1/2" />
         <input
           type="text"
           value={query}
           onChange={(e) => setQuery(e.target.value)}
           placeholder="Search constant (e.g. h, c0, electron, 28)..."
           autoFocus
-          className="w-full pl-8 pr-2 py-1.5 rounded-lg bg-[#0d1914] border border-emerald-800/60 text-xs font-mono text-emerald-100 outline-none focus:border-amber-400"
+          className="w-full pl-8 pr-2 py-1.5 rounded-lg bg-lab-bar border border-lab-border/60 text-xs font-mono text-lab-light outline-none focus:border-lab-accent"
         />
       </div>
 
@@ -84,20 +84,20 @@ export const ConstOverlay: React.FC<ConstOverlayProps> = ({ onInsert, onClose })
               onInsert(c.value);
               onClose();
             }}
-            className="w-full flex items-center justify-between gap-2 px-2 py-1.5 rounded bg-[#0e1b16] hover:bg-amber-500/15 border border-emerald-900/50 hover:border-amber-400/50 text-left font-mono cursor-pointer"
+            className="w-full flex items-center justify-between gap-2 px-2 py-1.5 rounded bg-lab-bar hover:bg-lab-accent/15 border border-lab-deep/50 hover:border-lab-accent/50 text-left font-mono cursor-pointer"
           >
             <div className="flex items-center gap-2 min-w-0">
-              <span className="text-[10px] text-amber-400 font-bold shrink-0">{c.num}</span>
-              <span className="text-xs text-emerald-200 font-bold shrink-0">{c.symbol}</span>
-              <span className="text-[11px] text-emerald-400/80 truncate">{c.name}</span>
+              <span className="text-[10px] text-lab-accent font-bold shrink-0">{c.num}</span>
+              <span className="text-xs text-lab-soft font-bold shrink-0">{c.symbol}</span>
+              <span className="text-[11px] text-lab-ink truncate">{c.name}</span>
             </div>
-            <span className="text-[10px] text-emerald-100 shrink-0">
+            <span className="text-[10px] text-lab-light shrink-0">
               {c.value} {c.unit}
             </span>
           </button>
         ))}
         {filtered.length === 0 && (
-          <div className="py-4 text-center text-[11px] font-mono text-emerald-700">
+          <div className="py-4 text-center text-[11px] font-mono text-lab-muted">
             No matching constants.
           </div>
         )}

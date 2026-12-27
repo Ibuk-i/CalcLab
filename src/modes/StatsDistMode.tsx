@@ -45,20 +45,11 @@ interface StatRow {
   freq: string;
 }
 
-const DEFAULT_1VAR_ROWS: StatRow[] = [
-  { x: '1', y: '0', freq: '1' },
-  { x: '2', y: '0', freq: '2' },
-  { x: '3', y: '0', freq: '3' },
-  { x: '4', y: '0', freq: '2' },
-  { x: '5', y: '0', freq: '1' },
-];
+const emptyRow = (): StatRow => ({ x: '', y: '', freq: '' });
 
-const DEFAULT_2VAR_ROWS: StatRow[] = [
-  { x: '20', y: '3150', freq: '1' },
-  { x: '110', y: '7310', freq: '1' },
-  { x: '200', y: '8800', freq: '1' },
-  { x: '290', y: '9310', freq: '1' },
-];
+const DEFAULT_1VAR_ROWS: StatRow[] = Array.from({ length: 5 }, emptyRow);
+
+const DEFAULT_2VAR_ROWS: StatRow[] = Array.from({ length: 4 }, emptyRow);
 
 export const StatisticsPanel: React.FC = () => {
   const [statType, setStatType] = useState<StatType>('1VAR');
@@ -72,8 +63,8 @@ export const StatisticsPanel: React.FC = () => {
   const [calcAns, setCalcAns] = useState<number>(0);
   const [calcResult, setCalcResult] = useState<string>('');
   const [calcError, setCalcError] = useState<string | null>(null);
-  const [estInput, setEstInput] = useState<string>('160');
-  const [normInput, setNormInput] = useState<string>('2');
+  const [estInput, setEstInput] = useState<string>('');
+  const [normInput, setNormInput] = useState<string>('');
   const exprInputRef = useRef<HTMLInputElement | null>(null);
 
   const isOneVar = statType === '1VAR';
@@ -83,35 +74,36 @@ export const StatisticsPanel: React.FC = () => {
   const stats1 = useMemo(() => {
     if (!isOneVar) return null;
     return compute1VarStats(
-      oneVarRows.map((r) => ({
-        x: Number(r.x),
-        freq: freqOn ? Number(r.freq) : 1,
-      }))
+      oneVarRows
+        .filter((r) => r.x.trim() !== '')
+        .map((r) => ({
+          x: Number(r.x),
+          freq: freqOn ? (r.freq.trim() === '' ? 1 : Number(r.freq)) : 1,
+        }))
     );
   }, [isOneVar, oneVarRows, freqOn]);
 
+  const valid2VarRows = useMemo(
+    () =>
+      twoVarRows
+        .filter((r) => r.x.trim() !== '' && r.y.trim() !== '')
+        .map((r) => ({
+          x: Number(r.x),
+          y: Number(r.y),
+          freq: freqOn ? (r.freq.trim() === '' ? 1 : Number(r.freq)) : 1,
+        })),
+    [twoVarRows, freqOn]
+  );
+
   const stats2 = useMemo(() => {
     if (isOneVar) return null;
-    return compute2VarStats(
-      twoVarRows.map((r) => ({
-        x: Number(r.x),
-        y: Number(r.y),
-        freq: freqOn ? Number(r.freq) : 1,
-      }))
-    );
-  }, [isOneVar, twoVarRows, freqOn]);
+    return compute2VarStats(valid2VarRows);
+  }, [isOneVar, valid2VarRows]);
 
   const regRes = useMemo(() => {
     if (isOneVar) return null;
-    return computeRegression(
-      twoVarRows.map((r) => ({
-        x: Number(r.x),
-        y: Number(r.y),
-        freq: freqOn ? Number(r.freq) : 1,
-      })),
-      statType
-    );
-  }, [isOneVar, twoVarRows, statType, freqOn]);
+    return computeRegression(valid2VarRows, statType);
+  }, [isOneVar, valid2VarRows, statType]);
 
   // Build variable map for Calculation Screen recall & expressions
   const statVars = useMemo(() => {
@@ -352,11 +344,11 @@ export const StatisticsPanel: React.FC = () => {
       key={label}
       className={`px-1.5 py-1 rounded border flex items-baseline justify-between gap-1 ${
         accent
-          ? 'bg-violet-950/30 border-violet-700/45 text-violet-100'
-          : 'bg-[#07100c] border-emerald-900/55 text-emerald-100'
+          ? 'bg-lab-deep/30 border-lab-border/45 text-lab-light'
+          : 'bg-lab-deep border-lab-deep/55 text-lab-light'
       }`}
     >
-      <span className={`text-[9.5px] shrink-0 ${accent ? 'text-violet-300' : 'text-emerald-500'}`}>
+      <span className={`text-[9.5px] shrink-0 ${accent ? 'text-lab-soft' : 'text-lab-ink'}`}>
         {label}=
       </span>
       <span className="text-[10.5px] font-semibold truncate">
@@ -368,7 +360,7 @@ export const StatisticsPanel: React.FC = () => {
   return (
     <div className="space-y-2 text-xs font-mono">
       {/* Top Bar: View Tabs + Freq Toggle */}
-      <div className="flex items-center justify-between gap-1 pb-1 border-b border-emerald-900/50">
+      <div className="flex items-center justify-between gap-1 pb-1 border-b border-lab-deep/50">
         <div className="flex items-center gap-1">
           {(
             [
@@ -383,8 +375,8 @@ export const StatisticsPanel: React.FC = () => {
               onClick={() => setView(id)}
               className={`flex items-center gap-1 px-2 py-0.5 rounded text-[10px] font-bold border cursor-pointer ${
                 view === id
-                  ? 'bg-emerald-500/25 text-emerald-100 border-emerald-400/60'
-                  : 'bg-emerald-950/60 text-emerald-500 border-emerald-900/50 hover:text-emerald-200'
+                  ? 'bg-lab-action-hover/25 text-lab-light border-lab-ink/60'
+                  : 'bg-lab-deep/60 text-lab-ink border-lab-deep/50 hover:text-lab-soft'
               }`}
             >
               {Icon && <Icon className="w-2.5 h-2.5" />}
@@ -398,8 +390,8 @@ export const StatisticsPanel: React.FC = () => {
           onClick={() => setFreqOn((v) => !v)}
           className={`px-1.5 py-0.5 rounded text-[9.5px] font-bold border cursor-pointer ${
             freqOn
-              ? 'bg-amber-500/20 text-amber-200 border-amber-500/50'
-              : 'bg-emerald-950/60 text-emerald-500 border-emerald-900/50'
+              ? 'bg-lab-accent/20 text-lab-soft border-lab-accent/50'
+              : 'bg-lab-deep/60 text-lab-ink border-lab-deep/50'
           }`}
         >
           Freq: {freqOn ? 'ON' : 'OFF'}
@@ -417,9 +409,9 @@ export const StatisticsPanel: React.FC = () => {
             className={`px-1 py-0.5 rounded text-[9.5px] font-semibold border cursor-pointer truncate ${
               statType === t.id
                 ? t.id === '1VAR'
-                  ? 'bg-emerald-500/25 text-emerald-100 border-emerald-400/60'
-                  : 'bg-violet-500/25 text-violet-100 border-violet-400/60'
-                : 'bg-[#0b1612] text-emerald-500 border-emerald-900/50 hover:text-emerald-200'
+                  ? 'bg-lab-action-hover/25 text-lab-light border-lab-ink/60'
+                  : 'bg-lab-imag/25 text-lab-light border-lab-imag/60'
+                : 'bg-lab-bar text-lab-ink border-lab-deep/50 hover:text-lab-soft'
             }`}
           >
             {t.short}
@@ -430,7 +422,7 @@ export const StatisticsPanel: React.FC = () => {
       {/* ========================= VIEW: DATA EDITOR ========================= */}
       {view === 'DATA' && (
         <div className="space-y-1.5">
-          <div className="flex items-center justify-between text-[9.5px] text-emerald-500">
+          <div className="flex items-center justify-between text-[9.5px] text-lab-ink">
             <span>
               {STAT_TYPES.find((t) => t.id === statType)?.label} ({rows.length} rows)
             </span>
@@ -438,14 +430,14 @@ export const StatisticsPanel: React.FC = () => {
               <button
                 type="button"
                 onClick={() => setRows((p) => [...p, { x: '0', y: '0', freq: '1' }])}
-                className="flex items-center gap-0.5 px-1.5 py-0.5 rounded bg-emerald-900/45 text-emerald-200 border border-emerald-700/50 cursor-pointer"
+                className="flex items-center gap-0.5 px-1.5 py-0.5 rounded bg-lab-bar/45 text-lab-soft border border-lab-border/50 cursor-pointer"
               >
                 <Plus className="w-2.5 h-2.5" /> Row
               </button>
               <button
                 type="button"
                 onClick={() => setRows([{ x: '0', y: '0', freq: '1' }])}
-                className="px-1.5 py-0.5 rounded bg-rose-950/40 text-rose-300 border border-rose-800/50 cursor-pointer"
+                className="px-1.5 py-0.5 rounded bg-lab-deep/40 text-lab-soft border border-lab-border/50 cursor-pointer"
               >
                 Clear
               </button>
@@ -454,7 +446,7 @@ export const StatisticsPanel: React.FC = () => {
 
           <div className="max-h-36 overflow-y-auto space-y-1 pr-0.5">
             <div
-              className={`grid gap-1 text-[10px] text-emerald-500 px-0.5 ${
+              className={`grid gap-1 text-[10px] text-lab-ink px-0.5 ${
                 isOneVar
                   ? freqOn
                     ? 'grid-cols-[20px_1fr_64px_22px]'
@@ -484,7 +476,7 @@ export const StatisticsPanel: React.FC = () => {
                       : 'grid-cols-[20px_1fr_1fr_22px]'
                 }`}
               >
-                <span className="text-[9.5px] text-emerald-700 text-right pr-0.5">{idx + 1}</span>
+                <span className="text-[9.5px] text-lab-muted text-right pr-0.5">{idx + 1}</span>
                 <input
                   type="text"
                   value={row.x}
@@ -492,7 +484,7 @@ export const StatisticsPanel: React.FC = () => {
                     setRows((p) => p.map((r, i) => (i === idx ? { ...r, x: e.target.value } : r)))
                   }
                   onFocus={(e) => e.target.select()}
-                  className="w-full min-w-0 px-1.5 py-0.5 rounded bg-[#07100c] border border-emerald-800/60 text-emerald-100 text-[11px] outline-none focus:border-emerald-400"
+                  className="w-full min-w-0 px-1.5 py-0.5 rounded bg-lab-deep border border-lab-border/60 text-lab-light text-[11px] outline-none focus:border-lab-ink"
                 />
                 {!isOneVar && (
                   <input
@@ -502,7 +494,7 @@ export const StatisticsPanel: React.FC = () => {
                       setRows((p) => p.map((r, i) => (i === idx ? { ...r, y: e.target.value } : r)))
                     }
                     onFocus={(e) => e.target.select()}
-                    className="w-full min-w-0 px-1.5 py-0.5 rounded bg-[#07100c] border border-emerald-800/60 text-emerald-100 text-[11px] outline-none focus:border-emerald-400"
+                    className="w-full min-w-0 px-1.5 py-0.5 rounded bg-lab-deep border border-lab-border/60 text-lab-light text-[11px] outline-none focus:border-lab-ink"
                   />
                 )}
                 {freqOn && (
@@ -513,13 +505,13 @@ export const StatisticsPanel: React.FC = () => {
                       setRows((p) => p.map((r, i) => (i === idx ? { ...r, freq: e.target.value } : r)))
                     }
                     onFocus={(e) => e.target.select()}
-                    className="w-full min-w-0 px-1.5 py-0.5 rounded bg-[#07100c] border border-amber-800/50 text-amber-100 text-[11px] outline-none focus:border-amber-400"
+                    className="w-full min-w-0 px-1.5 py-0.5 rounded bg-lab-deep border border-lab-border/50 text-lab-light text-[11px] outline-none focus:border-lab-accent"
                   />
                 )}
                 <button
                   type="button"
                   onClick={() => setRows((p) => (p.length > 1 ? p.filter((_, i) => i !== idx) : p))}
-                  className="text-rose-400/80 hover:text-rose-300 cursor-pointer flex justify-center"
+                  className="text-lab-alpha hover:text-lab-soft cursor-pointer flex justify-center"
                 >
                   <Trash2 className="w-3 h-3" />
                 </button>
@@ -531,14 +523,14 @@ export const StatisticsPanel: React.FC = () => {
             <button
               type="button"
               onClick={() => setView('SUMMARY')}
-              className="flex-1 py-1 rounded bg-emerald-600/30 hover:bg-emerald-600/45 border border-emerald-400/50 text-emerald-100 font-bold text-[10.5px] cursor-pointer"
+              className="flex-1 py-1 rounded bg-lab-action/30 hover:bg-lab-action/45 border border-lab-ink/50 text-lab-light font-bold text-[10.5px] cursor-pointer"
             >
               View Summary Stats
             </button>
             <button
               type="button"
               onClick={() => setView('CALC')}
-              className="flex-1 py-1 rounded bg-sky-600/25 hover:bg-sky-600/40 border border-sky-400/50 text-sky-100 font-bold text-[10.5px] cursor-pointer"
+              className="flex-1 py-1 rounded bg-lab-base/25 hover:bg-lab-base/40 border border-lab-base/50 text-lab-light font-bold text-[10.5px] cursor-pointer"
             >
               Calc Screen
             </button>
@@ -567,21 +559,21 @@ export const StatisticsPanel: React.FC = () => {
                 {statCell('max', stats1.max)}
               </div>
             ) : (
-              <div className="text-rose-400 text-[10.5px] p-2 rounded bg-[#07100c] border border-rose-900/50">
+              <div className="text-lab-alpha text-[10.5px] p-2 rounded bg-lab-deep border border-lab-border/50">
                 No valid 1-Var data.
               </div>
             )
           ) : (
             <div className="space-y-1.5 max-h-52 overflow-y-auto pr-0.5">
               {/* Regression Equation Card */}
-              <div className="p-2 rounded bg-[#07100c] border border-violet-700/50 space-y-1">
+              <div className="p-2 rounded bg-lab-deep border border-lab-border/50 space-y-1">
                 {!regRes || 'error' in regRes ? (
-                  <span className="text-rose-400 text-[10.5px]">
+                  <span className="text-lab-alpha text-[10.5px]">
                     {regRes && 'error' in regRes ? regRes.error : 'No valid data'}
                   </span>
                 ) : (
                   <>
-                    <div className="text-violet-100 font-bold text-[10.5px] break-all">
+                    <div className="text-lab-light font-bold text-[10.5px] break-all">
                       {regRes.equation}
                     </div>
                     <div className="grid grid-cols-2 gap-1">
@@ -629,7 +621,7 @@ export const StatisticsPanel: React.FC = () => {
       {view === 'CALC' && (
         <div className="space-y-2">
           {/* Expression Input */}
-          <div className="bg-[#07100c] p-2 rounded-lg border border-emerald-800/60 space-y-1.5">
+          <div className="bg-lab-deep p-2 rounded-lg border border-lab-border/60 space-y-1.5">
             <div className="flex items-center gap-1.5">
               <input
                 ref={exprInputRef}
@@ -643,19 +635,19 @@ export const StatisticsPanel: React.FC = () => {
                   }
                 }}
                 placeholder={isOneVar ? 'e.g. (2 - x̄)/σx or P(Ans)' : 'e.g. a + b×10 or Σxy/n'}
-                className="flex-1 min-w-0 px-2 py-1 rounded bg-[#0c1914] border border-emerald-700/60 text-emerald-100 text-[11px] outline-none focus:border-emerald-400"
+                className="flex-1 min-w-0 px-2 py-1 rounded bg-lab-bar border border-lab-border/60 text-lab-light text-[11px] outline-none focus:border-lab-ink"
               />
               <button
                 type="button"
                 onClick={() => evaluateStatCalc()}
-                className="px-2 py-1 rounded bg-emerald-600/80 hover:bg-emerald-500 text-white font-bold text-[10.5px] cursor-pointer flex items-center gap-0.5 shrink-0"
+                className="px-2 py-1 rounded bg-lab-action/80 hover:bg-lab-action-hover text-lab-light font-bold text-[10.5px] cursor-pointer flex items-center gap-0.5 shrink-0"
               >
                 <Play className="w-2.5 h-2.5" /> =
               </button>
             </div>
-            {calcError && <div className="text-rose-400 text-[10px]">{calcError}</div>}
+            {calcError && <div className="text-lab-alpha text-[10px]">{calcError}</div>}
             {calcResult && !calcError && (
-              <div className="text-emerald-200 font-bold text-[11px] border-t border-emerald-900/40 pt-1 break-all">
+              <div className="text-lab-soft font-bold text-[11px] border-t border-lab-deep/40 pt-1 break-all">
                 {calcResult}
               </div>
             )}
@@ -668,7 +660,7 @@ export const StatisticsPanel: React.FC = () => {
                 key={chip}
                 type="button"
                 onClick={() => insertToken(chip)}
-                className="px-1.5 py-0.5 rounded bg-emerald-900/40 hover:bg-emerald-800/55 text-emerald-200 border border-emerald-800/55 text-[9.5px] cursor-pointer"
+                className="px-1.5 py-0.5 rounded bg-lab-bar/40 hover:bg-lab-frame/55 text-lab-soft border border-lab-border/55 text-[9.5px] cursor-pointer"
               >
                 {chip}
               </button>
@@ -677,23 +669,23 @@ export const StatisticsPanel: React.FC = () => {
 
           {/* Mode-Specific Calculators: Normal Dist (1-Var) or x̂ / ŷ Estimates (2-Var) */}
           {isOneVar ? (
-            <div className="bg-[#07100c] p-2 rounded-lg border border-sky-800/50 space-y-1.5">
-              <div className="text-[9.5px] text-sky-300 font-bold">
+            <div className="bg-lab-deep p-2 rounded-lg border border-lab-border/50 space-y-1.5">
+              <div className="text-[9.5px] text-lab-soft font-bold">
                 Normal Dist Variates (fx-991EX p. 23)
               </div>
               <div className="flex items-center gap-1.5">
-                <span className="text-[10px] text-emerald-500 shrink-0">x / t =</span>
+                <span className="text-[10px] text-lab-ink shrink-0">x / t =</span>
                 <input
                   type="text"
                   value={normInput}
                   onChange={(e) => setNormInput(e.target.value)}
-                  className="flex-1 min-w-0 px-1.5 py-0.5 rounded bg-[#0c1914] border border-sky-800/60 text-sky-100 text-[11px] outline-none"
+                  className="flex-1 min-w-0 px-1.5 py-0.5 rounded bg-lab-bar border border-lab-border/60 text-lab-light text-[11px] outline-none"
                 />
                 <button
                   type="button"
                   onClick={() => runNormalHelper('TO_T')}
                   title="Standardize x → t = (x - x̄) / σx"
-                  className="px-2 py-0.5 rounded bg-amber-500/20 hover:bg-amber-500/35 text-amber-200 border border-amber-500/45 text-[10px] font-bold cursor-pointer"
+                  className="px-2 py-0.5 rounded bg-lab-accent/20 hover:bg-lab-accent/35 text-lab-soft border border-lab-accent/45 text-[10px] font-bold cursor-pointer"
                 >
                   ▸t
                 </button>
@@ -704,7 +696,7 @@ export const StatisticsPanel: React.FC = () => {
                     key={fn}
                     type="button"
                     onClick={() => runNormalHelper(fn)}
-                    className="py-1 rounded bg-sky-900/40 hover:bg-sky-800/55 text-sky-100 border border-sky-700/50 text-[10px] font-bold cursor-pointer"
+                    className="py-1 rounded bg-lab-bar/40 hover:bg-lab-frame/55 text-lab-light border border-lab-border/50 text-[10px] font-bold cursor-pointer"
                   >
                     {fn}(t)
                   </button>
@@ -712,29 +704,29 @@ export const StatisticsPanel: React.FC = () => {
               </div>
             </div>
           ) : (
-            <div className="bg-[#07100c] p-2 rounded-lg border border-violet-800/50 space-y-1.5">
-              <div className="text-[9.5px] text-violet-300 font-bold">
+            <div className="bg-lab-deep p-2 rounded-lg border border-lab-border/50 space-y-1.5">
+              <div className="text-[9.5px] text-lab-soft font-bold">
                 Regression Estimates (x̂, ŷ)
               </div>
               <div className="flex items-center gap-1.5">
-                <span className="text-[10px] text-emerald-500 shrink-0">val =</span>
+                <span className="text-[10px] text-lab-ink shrink-0">val =</span>
                 <input
                   type="text"
                   value={estInput}
                   onChange={(e) => setEstInput(e.target.value)}
-                  className="flex-1 min-w-0 px-1.5 py-0.5 rounded bg-[#0c1914] border border-violet-800/60 text-violet-100 text-[11px] outline-none"
+                  className="flex-1 min-w-0 px-1.5 py-0.5 rounded bg-lab-bar border border-lab-border/60 text-lab-light text-[11px] outline-none"
                 />
                 <button
                   type="button"
                   onClick={runEstimateY}
-                  className="px-2 py-0.5 rounded bg-violet-600/35 hover:bg-violet-600/50 text-violet-100 border border-violet-400/50 text-[10.5px] font-bold cursor-pointer"
+                  className="px-2 py-0.5 rounded bg-lab-imag/35 hover:bg-lab-imag/50 text-lab-light border border-lab-imag/50 text-[10.5px] font-bold cursor-pointer"
                 >
                   ŷ
                 </button>
                 <button
                   type="button"
                   onClick={runEstimateX}
-                  className="px-2 py-0.5 rounded bg-sky-600/30 hover:bg-sky-600/45 text-sky-100 border border-sky-400/50 text-[10.5px] font-bold cursor-pointer"
+                  className="px-2 py-0.5 rounded bg-lab-base/30 hover:bg-lab-base/45 text-lab-light border border-lab-base/50 text-[10.5px] font-bold cursor-pointer"
                 >
                   {statType === 'QUAD' ? 'x̂₁,x̂₂' : 'x̂'}
                 </button>
@@ -769,50 +761,50 @@ const MAX_LIST_ROWS = 45; // Casio fx-991EX p.32
 export const DistributionPanel: React.FC = () => {
   const [dist, setDist] = useState<DistType>('NORM_CD');
   const [inputMode, setInputMode] = useState<DistInputMode>('VARIABLE');
-  const [p1, setP1] = useState('-1');
-  const [p2, setP2] = useState('1');
-  const [p3, setP3] = useState('1');
-  const [p4, setP4] = useState('0');
-  const [xList, setXList] = useState<string[]>(['10', '11', '12', '13']);
+  const [p1, setP1] = useState('');
+  const [p2, setP2] = useState('');
+  const [p3, setP3] = useState('');
+  const [p4, setP4] = useState('');
+  const [xList, setXList] = useState<string[]>(['']);
 
   const meta = DIST_ITEMS.find((d) => d.id === dist)!;
   const useList = meta.supportsList && inputMode === 'LIST';
 
   const selectDist = (id: DistType) => {
     setDist(id);
-    if (id === 'NORM_PD') { setP1('36'); setP2('2'); setP3('35'); }
-    else if (id === 'NORM_CD') { setP1('-1'); setP2('1'); setP3('1'); setP4('0'); }
-    else if (id === 'INV_NORM') { setP1('0.95'); setP2('1'); setP3('0'); }
-    else if (id.startsWith('BINOM')) { setP1('10'); setP2('15'); setP3('0.6'); }
-    else if (id.startsWith('POISS')) { setP1('2'); setP2('3.5'); }
+    setP1('');
+    setP2('');
+    setP3('');
+    setP4('');
   };
 
   // Evaluate single Variable mode result
   const result = useMemo(() => {
+    if ([p1, p2, p3, p4].every((v) => !v.trim())) return null;
     const a = Number(p1);
     const b = Number(p2);
     const c = Number(p3);
     const d = Number(p4);
     if (dist === 'NORM_PD') {
-      if (!Number.isFinite(a) || !Number.isFinite(b) || !Number.isFinite(c) || b <= 0) {
+      if (!p1.trim() || !p2.trim() || !p3.trim() || !Number.isFinite(a) || !Number.isFinite(b) || !Number.isFinite(c) || b <= 0) {
         return { error: 'Math ERROR: σ > 0 required' };
       }
       return { value: formatNum(normalPD(a, c, b), 6) };
     }
     if (dist === 'NORM_CD') {
-      if (!Number.isFinite(a) || !Number.isFinite(b) || !Number.isFinite(c) || !Number.isFinite(d) || c <= 0) {
+      if (!p1.trim() || !p2.trim() || !p3.trim() || !p4.trim() || !Number.isFinite(a) || !Number.isFinite(b) || !Number.isFinite(c) || !Number.isFinite(d) || c <= 0) {
         return { error: 'Math ERROR: σ > 0 required' };
       }
       return { value: formatNum(normalCD(a, b, d, c), 6) };
     }
     if (dist === 'INV_NORM') {
-      if (!Number.isFinite(a) || !Number.isFinite(b) || !Number.isFinite(c) || b <= 0 || a <= 0 || a >= 1) {
+      if (!p1.trim() || !p2.trim() || !p3.trim() || !Number.isFinite(a) || !Number.isFinite(b) || !Number.isFinite(c) || b <= 0 || a <= 0 || a >= 1) {
         return { error: 'Math ERROR: 0 < Area < 1, σ > 0' };
       }
       return { value: formatNum(invNormalCD(a, c, b), 6) };
     }
     if (dist === 'BINOM_PD' || dist === 'BINOM_CD') {
-      if (!Number.isFinite(b) || !Number.isInteger(b) || b < 0 || !Number.isFinite(c) || c < 0 || c > 1) {
+      if (!p2.trim() || !p3.trim() || !p1.trim() || !Number.isFinite(b) || !Number.isInteger(b) || b < 0 || !Number.isFinite(c) || c < 0 || c > 1) {
         return { error: 'Math ERROR: N ≥ 0 int, 0 ≤ p ≤ 1' };
       }
       if (!Number.isFinite(a) || !Number.isInteger(a) || a < 0 || a > b) {
@@ -822,7 +814,7 @@ export const DistributionPanel: React.FC = () => {
       return { value: formatNum(val, 6) };
     }
     // POISS_PD / POISS_CD
-    if (!Number.isFinite(b) || b <= 0) {
+    if (!p1.trim() || !p2.trim() || !Number.isFinite(b) || b <= 0) {
       return { error: 'Math ERROR: λ > 0 required' };
     }
     if (!Number.isFinite(a) || !Number.isInteger(a) || a < 0) {
@@ -837,8 +829,9 @@ export const DistributionPanel: React.FC = () => {
     if (!useList) return [];
     const nOrLambda = Number(p2);
     const pVal = Number(p3);
+    const paramsReady = p2.trim() !== '' && p3.trim() !== '';
     return xList.map((raw) => {
-      if (raw.trim() === '') return '';
+      if (raw.trim() === '' || !paramsReady) return '';
       const x = Number(raw);
       if (dist === 'BINOM_PD' || dist === 'BINOM_CD') {
         if (!Number.isFinite(nOrLambda) || !Number.isInteger(nOrLambda) || nOrLambda < 0 || !Number.isFinite(pVal) || pVal < 0 || pVal > 1) {
@@ -908,8 +901,8 @@ export const DistributionPanel: React.FC = () => {
             onClick={() => selectDist(item.id)}
             className={`px-1.5 py-0.5 rounded text-[10px] border cursor-pointer ${
               dist === item.id
-                ? 'bg-emerald-500/25 text-emerald-100 border-emerald-400/60 font-bold'
-                : 'bg-emerald-950/60 text-emerald-500 border-emerald-900/50 hover:text-emerald-200'
+                ? 'bg-lab-action-hover/25 text-lab-light border-lab-ink/60 font-bold'
+                : 'bg-lab-deep/60 text-lab-ink border-lab-deep/50 hover:text-lab-soft'
             }`}
           >
             {item.label}
@@ -919,8 +912,8 @@ export const DistributionPanel: React.FC = () => {
 
       {/* Variable vs List Mode Switcher (Binomial / Poisson) */}
       {meta.supportsList && (
-        <div className="flex items-center justify-between gap-2 bg-[#0b1612] px-2 py-1 rounded border border-emerald-900/50">
-          <span className="text-[9.5px] text-emerald-500">Input Method:</span>
+        <div className="flex items-center justify-between gap-2 bg-lab-bar px-2 py-1 rounded border border-lab-deep/50">
+          <span className="text-[9.5px] text-lab-ink">Input Method:</span>
           <div className="flex gap-1">
             {(['VARIABLE', 'LIST'] as const).map((m) => (
               <button
@@ -929,8 +922,8 @@ export const DistributionPanel: React.FC = () => {
                 onClick={() => setInputMode(m)}
                 className={`px-2 py-0.5 rounded text-[10px] font-bold border cursor-pointer ${
                   inputMode === m
-                    ? 'bg-sky-500/25 text-sky-100 border-sky-400/60'
-                    : 'bg-emerald-950/60 text-emerald-500 border-emerald-900/50'
+                    ? 'bg-lab-base/25 text-lab-light border-lab-base/60'
+                    : 'bg-lab-deep/60 text-lab-ink border-lab-deep/50'
                 }`}
               >
                 {m === 'LIST' ? '1: List' : '2: Variable'}
@@ -941,7 +934,7 @@ export const DistributionPanel: React.FC = () => {
       )}
 
       {dist === 'INV_NORM' && (
-        <div className="text-[9.5px] text-amber-300/85">
+        <div className="text-[9.5px] text-lab-soft">
           Tail setting: Left tail (matches Casio fx-991EX p. 31)
         </div>
       )}
@@ -950,13 +943,14 @@ export const DistributionPanel: React.FC = () => {
       <div className={`grid gap-1.5 ${fields.length === 1 ? 'grid-cols-1' : 'grid-cols-2'}`}>
         {fields.map((f) => (
           <div key={f.label}>
-            <label className="block text-[9.5px] text-emerald-500 mb-0.5">{f.label}</label>
+            <label className="block text-[9.5px] text-lab-ink mb-0.5">{f.label}</label>
             <input
               type="text"
               value={f.value}
               onChange={(e) => f.set(e.target.value)}
               onFocus={(e) => e.target.select()}
-              className="w-full px-2 py-1 rounded bg-[#07100c] border border-emerald-800/60 text-emerald-100 text-[11px] outline-none focus:border-emerald-400"
+              placeholder="0"
+              className="w-full px-2 py-1 rounded bg-lab-deep border border-lab-border/60 text-lab-light text-[11px] outline-none placeholder:text-lab-muted focus:border-lab-ink"
             />
           </div>
         ))}
@@ -965,7 +959,7 @@ export const DistributionPanel: React.FC = () => {
       {/* Variable Result OR List Table with P column */}
       {useList ? (
         <div className="space-y-1">
-          <div className="flex items-center justify-between text-[9.5px] text-emerald-500">
+          <div className="flex items-center justify-between text-[9.5px] text-lab-ink">
             <span>
               List ({xList.length}/{MAX_LIST_ROWS})
             </span>
@@ -973,26 +967,26 @@ export const DistributionPanel: React.FC = () => {
               <button
                 type="button"
                 disabled={xList.length >= MAX_LIST_ROWS}
-                onClick={() => setXList((p) => [...p, '0'])}
-                className="flex items-center gap-0.5 px-1.5 py-0.5 rounded bg-emerald-900/45 text-emerald-200 border border-emerald-700/50 cursor-pointer disabled:opacity-40"
+                onClick={() => setXList((p) => [...p, ''])}
+                className="flex items-center gap-0.5 px-1.5 py-0.5 rounded bg-lab-bar/45 text-lab-soft border border-lab-border/50 cursor-pointer disabled:opacity-40"
               >
                 <Plus className="w-2.5 h-2.5" /> Row
               </button>
               <button
                 type="button"
-                onClick={() => setXList(['0'])}
-                className="px-1.5 py-0.5 rounded bg-rose-950/40 text-rose-300 border border-rose-800/50 cursor-pointer"
+                onClick={() => setXList([''])}
+                className="px-1.5 py-0.5 rounded bg-lab-deep/40 text-lab-soft border border-lab-border/50 cursor-pointer"
               >
                 Clear
               </button>
             </div>
           </div>
 
-          <div className="max-h-36 overflow-y-auto rounded bg-[#07100c] border border-emerald-800/55 divide-y divide-emerald-950/70">
-            <div className="grid grid-cols-[22px_1fr_1fr_22px] gap-1 px-1.5 py-1 text-[10px] text-emerald-500 bg-[#0b1612] sticky top-0">
+          <div className="max-h-36 overflow-y-auto rounded bg-lab-deep border border-lab-border/55 divide-y divide-lab-deep/70">
+            <div className="grid grid-cols-[22px_1fr_1fr_22px] gap-1 px-1.5 py-1 text-[10px] text-lab-ink bg-lab-bar sticky top-0">
               <span>#</span>
               <span>x</span>
-              <span className="text-right text-sky-400">P</span>
+              <span className="text-right text-lab-base">P</span>
               <span />
             </div>
             {xList.map((rawX, idx) => {
@@ -1003,7 +997,7 @@ export const DistributionPanel: React.FC = () => {
                   key={idx}
                   className="grid grid-cols-[22px_1fr_1fr_22px] gap-1 px-1.5 py-0.5 items-center"
                 >
-                  <span className="text-[9.5px] text-emerald-700">{idx + 1}</span>
+                  <span className="text-[9.5px] text-lab-muted">{idx + 1}</span>
                   <input
                     type="text"
                     value={rawX}
@@ -1011,11 +1005,12 @@ export const DistributionPanel: React.FC = () => {
                       setXList((p) => p.map((v, i) => (i === idx ? e.target.value : v)))
                     }
                     onFocus={(e) => e.target.select()}
-                    className="w-full min-w-0 px-1.5 py-0.5 rounded bg-[#0c1914] border border-emerald-800/60 text-emerald-100 text-[11px] outline-none focus:border-emerald-400"
+                    placeholder="0"
+                    className="w-full min-w-0 px-1.5 py-0.5 rounded bg-lab-bar border border-lab-border/60 text-lab-light text-[11px] outline-none placeholder:text-lab-muted focus:border-lab-ink"
                   />
                   <span
                     className={`text-right text-[11px] font-semibold truncate ${
-                      isErr ? 'text-rose-400' : 'text-sky-200'
+                      isErr ? 'text-lab-alpha' : 'text-lab-soft'
                     }`}
                   >
                     {pStr}
@@ -1023,7 +1018,7 @@ export const DistributionPanel: React.FC = () => {
                   <button
                     type="button"
                     onClick={() => setXList((p) => (p.length > 1 ? p.filter((_, i) => i !== idx) : p))}
-                    className="text-rose-400/80 hover:text-rose-300 cursor-pointer flex justify-center"
+                    className="text-lab-alpha hover:text-lab-soft cursor-pointer flex justify-center"
                   >
                     <Trash2 className="w-3 h-3" />
                   </button>
@@ -1033,12 +1028,14 @@ export const DistributionPanel: React.FC = () => {
           </div>
         </div>
       ) : (
-        <div className="p-2 rounded bg-[#07100c] border border-emerald-800/50 flex justify-between items-center gap-2">
-          <span className="text-emerald-500">p =</span>
-          {'error' in result ? (
-            <span className="text-rose-400 text-[10.5px] font-semibold">{result.error}</span>
+        <div className="p-2 rounded bg-lab-deep border border-lab-border/50 flex justify-between items-center gap-2">
+          <span className="text-lab-ink">p =</span>
+          {result === null ? (
+            <span className="text-lab-muted text-[11px]">—</span>
+          ) : 'error' in result ? (
+            <span className="text-lab-alpha text-[10.5px] font-semibold">{result.error}</span>
           ) : (
-            <span className="text-emerald-100 font-bold text-sm">{result.value}</span>
+            <span className="text-lab-light font-bold text-sm">{result.value}</span>
           )}
         </div>
       )}

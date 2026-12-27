@@ -20,15 +20,15 @@ const UNIT_CHIPS = [
 
 export const UnitChipBar: React.FC<UnitChipBarProps> = ({ onInsert, onClose }) => {
   return (
-    <div className="absolute inset-x-0 bottom-0 z-30 bg-[#08100d]/95 backdrop-blur-sm p-2.5 flex flex-col gap-2 rounded-xl border border-teal-500/45 shadow-lg">
+    <div className="absolute inset-x-0 bottom-0 z-30 bg-lab-deep/95 backdrop-blur-sm p-2.5 flex flex-col gap-2 rounded-xl border border-lab-ink/45 shadow-lg">
       <div className="flex items-center justify-between">
-        <span className="text-[11px] font-mono font-bold tracking-wider uppercase text-teal-300">
+        <span className="text-[11px] font-mono font-bold tracking-wider uppercase text-lab-soft">
           UNIT (SHIFT + OPTN)
         </span>
         <button
           type="button"
           onClick={onClose}
-          className="p-0.5 rounded text-emerald-400 hover:bg-emerald-900/50 cursor-pointer"
+          className="p-0.5 rounded text-lab-ink hover:bg-lab-bar/50 cursor-pointer"
         >
           <X className="w-4 h-4" />
         </button>
@@ -43,7 +43,7 @@ export const UnitChipBar: React.FC<UnitChipBarProps> = ({ onInsert, onClose }) =
               onInsert(u.insert);
               onClose();
             }}
-            className="px-2 py-1 rounded bg-[#0f1c17] hover:bg-teal-600/30 border border-teal-800/60 hover:border-teal-400/60 text-teal-100 text-[11px] font-mono cursor-pointer active:scale-95"
+            className="px-2 py-1 rounded bg-lab-bar hover:bg-lab-action/30 border border-lab-border/60 hover:border-lab-ink/60 text-lab-light text-[11px] font-mono cursor-pointer active:scale-95"
           >
             {u.label}
           </button>
@@ -54,13 +54,13 @@ export const UnitChipBar: React.FC<UnitChipBarProps> = ({ onInsert, onClose }) =
             onInsert(' to ');
             onClose();
           }}
-          className="px-2 py-1 rounded bg-amber-950/35 hover:bg-amber-500/20 border border-amber-700/50 hover:border-amber-400/60 text-amber-200 text-[11px] font-mono cursor-pointer active:scale-95"
+          className="px-2 py-1 rounded bg-lab-deep/35 hover:bg-lab-accent/20 border border-lab-border/50 hover:border-lab-accent/60 text-lab-soft text-[11px] font-mono cursor-pointer active:scale-95"
         >
           to
         </button>
       </div>
 
-      <div className="text-[9px] font-mono text-emerald-600/90">
+      <div className="text-[9px] font-mono text-lab-muted">
         e.g. 12 V / 4.7 kohm to mA · prefixes p n u m k M G
       </div>
     </div>

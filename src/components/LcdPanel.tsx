@@ -1,7 +1,8 @@
 import React, { useMemo, useRef, useState } from 'react';
 import { ChevronDown, ChevronUp, History, Pencil, Trash2, Check, X, LineChart } from 'lucide-react';
 import { exprToLatex, renderKatexHtml } from '../engine/latexConverter';
-import type { AngleUnit, CalcMode, HistoryEntry, ResultDisplay } from '../engine/types';
+import { MiniGraph } from './MiniGraph';
+import type { AngleUnit, CalcMode, CustomFormula, HistoryEntry, ResultDisplay, VariableScope } from '../engine/types';
 
 export type DisplayFormat = 'DEC' | 'EXACT' | 'MIXED' | 'ENG';
 
@@ -26,8 +27,11 @@ interface LcdPanelProps {
   onClearHistory: () => void;
   onOpenMenu: () => void;
   onFocusMainDisplay?: () => void;
+  onMoveCursor?: (pos: number) => void;
   parameterHint?: string | null;
   onSendToGraph?: () => void;
+  scope?: VariableScope;
+  formulas?: CustomFormula[];
   activeHistoryIndex?: number;
   children?: React.ReactNode; // Optional mode-specific panel inside LCD
 }
@@ -72,14 +76,18 @@ export const LcdPanel: React.FC<LcdPanelProps> = ({
   onClearHistory,
   onOpenMenu,
   onFocusMainDisplay,
+  onMoveCursor,
   parameterHint,
   onSendToGraph,
+  scope = {},
+  formulas = [],
   activeHistoryIndex = -1,
   children,
 }) => {
   const [editingId, setEditingId] = useState<string | null>(null);
   const [labelDraft, setLabelDraft] = useState('');
   const touchStartY = useRef<number | null>(null);
+  const touchMovedRef = useRef(false);
 
   const inputHtml = useMemo(() => {
     const latex = exprToLatex(expression, cursorPos);
@@ -116,22 +124,53 @@ export const LcdPanel: React.FC<LcdPanelProps> = ({
   // scrollable history list (so scrolling history never dismisses the drawer).
   const isGestureTarget = (target: EventTarget | null) => {
     const el = target as HTMLElement | null;
-    return Boolean(el?.closest('input, textarea, button, form, [data-history-drawer]'));
+    return Boolean(
+      el?.closest('input, textarea, button, form, [data-history-drawer], [data-mode-panel]')
+    );
   };
 
   const handleTouchStart = (e: React.TouchEvent) => {
+    touchMovedRef.current = false;
     touchStartY.current = isGestureTarget(e.target) ? null : e.touches[0].clientY;
   };
 
   const handleTouchEnd = (e: React.TouchEvent) => {
     if (touchStartY.current === null) return;
     const dy = e.changedTouches[0].clientY - touchStartY.current;
+    if (Math.abs(dy) > 35) touchMovedRef.current = true;
     if (dy > 35 && !historyOpen) {
       onToggleHistory();
     } else if (dy < -35 && historyOpen) {
       onToggleHistory();
     }
     touchStartY.current = null;
+  };
+
+  /** Map a tap on the LCD expression to the nearest character boundary. */
+  const handleExpressionClick = (e: React.MouseEvent<HTMLDivElement>) => {
+    if (touchMovedRef.current) {
+      touchMovedRef.current = false;
+      return;
+    }
+    onFocusMainDisplay?.();
+    if (!onMoveCursor) return;
+    const posEl =
+      e.target instanceof Element
+        ? e.target.closest<HTMLElement>('[data-pos]')
+        : null;
+    if (!posEl || !e.currentTarget.contains(posEl)) {
+      onMoveCursor(expression.length);
+      return;
+    }
+    const start = Number(posEl.dataset.pos);
+    const len = Number(posEl.dataset.len ?? 0);
+    if (!Number.isFinite(start)) {
+      onMoveCursor(expression.length);
+      return;
+    }
+    const rect = posEl.getBoundingClientRect();
+    const after = len > 0 && e.clientX > rect.left + rect.width / 2;
+    onMoveCursor(Math.min(expression.length, Math.max(0, start + (after ? len : 0))));
   };
 
   // Determine formatted primary latex for real numbers
@@ -147,20 +186,20 @@ export const LcdPanel: React.FC<LcdPanelProps> = ({
 
   return (
     <div
-      className="relative flex flex-col rounded-xl bg-[#09120f] border border-emerald-950/80 shadow-[inset_0_2px_12px_rgba(0,0,0,0.85)] overflow-hidden"
+      className="relative flex flex-col rounded-xl bg-lab-screen border border-lab-border/70 shadow-[inset_0_2px_12px_var(--cl-shell-shadow)] overflow-hidden"
       onTouchStart={handleTouchStart}
       onTouchEnd={handleTouchEnd}
     >
       {/* Top LCD Status Bar */}
-      <div className="flex items-center justify-between px-3 py-1.5 bg-[#0e1b16] border-b border-emerald-900/40 text-[10px] font-mono tracking-wider select-none">
+      <div className="flex items-center justify-between px-3 py-1.5 bg-lab-bar border-b border-lab-border/50 text-[10px] font-mono tracking-wider select-none">
         <div className="flex items-center gap-1.5 flex-wrap">
           {shiftActive && (
-            <span className="px-1.5 py-0.5 rounded bg-amber-400 text-slate-950 font-bold leading-none">
+            <span className="px-1.5 py-0.5 rounded bg-lab-accent text-lab-dark-text font-bold leading-none">
               SHIFT
             </span>
           )}
           {alphaActive && (
-            <span className="px-1.5 py-0.5 rounded bg-rose-500 text-white font-bold leading-none">
+            <span className="px-1.5 py-0.5 rounded bg-lab-alpha text-lab-dark-text font-bold leading-none">
               ALPHA
             </span>
           )}
@@ -170,41 +209,35 @@ export const LcdPanel: React.FC<LcdPanelProps> = ({
             title="Toggle DEG / RAD"
             className={`px-1.5 py-0.5 rounded font-bold leading-none transition-colors cursor-pointer ${
               angleUnit === 'DEG'
-                ? 'bg-emerald-500/20 text-emerald-300 border border-emerald-500/40'
-                : 'bg-sky-500/20 text-sky-300 border border-sky-500/40'
+                ? 'bg-lab-action/60 text-lab-ink border border-lab-ink/70'
+                : 'bg-lab-base/20 text-lab-base border border-lab-base/70'
             }`}
           >
             {angleUnit}
           </button>
           <span
-            className={`px-1.5 py-0.5 rounded font-semibold leading-none transition-opacity ${
-              isComplexActive
-                ? 'bg-violet-500/20 text-violet-300 border border-violet-500/40'
-                : 'text-emerald-900/60'
+            className={`cl-status-indicator px-1.5 py-0.5 rounded font-semibold leading-none ${
+              isComplexActive ? 'cl-status-indicator--cmplx' : ''
             }`}
           >
             CMPLX
           </span>
           <span
-            className={`px-1.5 py-0.5 rounded font-semibold leading-none transition-opacity ${
-              isUnitActive
-                ? 'bg-teal-500/20 text-teal-300 border border-teal-500/40'
-                : 'text-emerald-900/60'
+            className={`cl-status-indicator px-1.5 py-0.5 rounded font-semibold leading-none ${
+              isUnitActive ? 'cl-status-indicator--unit' : ''
             }`}
           >
             UNIT
           </span>
           <span
-            className={`px-1.5 py-0.5 rounded font-semibold leading-none transition-opacity ${
-              isStatActive
-                ? 'bg-amber-500/20 text-amber-300 border border-amber-500/40'
-                : 'text-emerald-900/60'
+            className={`cl-status-indicator px-1.5 py-0.5 rounded font-semibold leading-none ${
+              isStatActive ? 'cl-status-indicator--stat' : ''
             }`}
           >
             STAT
           </span>
           {displayFormat !== 'DEC' && (
-            <span className="px-1.5 py-0.5 rounded bg-amber-500/20 text-amber-300 border border-amber-500/40 font-semibold leading-none">
+            <span className="cl-status-indicator cl-status-indicator--stat px-1.5 py-0.5 rounded font-semibold leading-none">
               {displayFormat}
             </span>
           )}
@@ -214,7 +247,7 @@ export const LcdPanel: React.FC<LcdPanelProps> = ({
           <button
             type="button"
             onClick={onOpenMenu}
-            className="px-2 py-0.5 rounded bg-emerald-950/80 text-emerald-300/90 hover:text-emerald-200 border border-emerald-800/40 font-semibold cursor-pointer"
+            className="px-2 py-0.5 rounded bg-lab-deep/80 text-lab-soft hover:text-lab-soft border border-lab-border/40 font-semibold cursor-pointer"
           >
             {MODE_LABELS[mode]}
           </button>
@@ -224,8 +257,8 @@ export const LcdPanel: React.FC<LcdPanelProps> = ({
             title={historyOpen ? 'Close history drawer' : 'Open history drawer (swipe down on LCD)'}
             className={`flex items-center gap-1 px-2 py-0.5 rounded border cursor-pointer transition-colors ${
               historyOpen
-                ? 'bg-emerald-700/30 text-emerald-100 border-emerald-500/50'
-                : 'bg-emerald-950/80 text-emerald-300/90 hover:text-emerald-100 border-emerald-800/40'
+                ? 'bg-lab-action/30 text-lab-light border-lab-ink/50'
+                : 'bg-lab-deep/80 text-lab-soft hover:text-lab-light border-lab-border/40'
             }`}
           >
             <History className="w-3 h-3" />
@@ -239,19 +272,19 @@ export const LcdPanel: React.FC<LcdPanelProps> = ({
       {historyOpen && (
         <div
           data-history-drawer
-          className="max-h-56 overflow-y-auto bg-[#070f0c] border-b border-emerald-900/50 divide-y divide-emerald-950/70"
+          className="max-h-56 overflow-y-auto bg-lab-deep border-b border-lab-deep/50 divide-y divide-lab-deep/70"
         >
-          <div className="flex items-center justify-between px-3 py-1.5 text-[11px] text-emerald-400/80 bg-[#0b1612] sticky top-0 z-10">
+          <div className="flex items-center justify-between px-3 py-1.5 text-[11px] text-lab-ink bg-lab-bar sticky top-0 z-10">
             <div className="flex items-center gap-2 min-w-0">
               <span className="font-semibold tracking-wide uppercase">History</span>
-              <span className="text-emerald-700 truncate">tap expression or result to paste</span>
+              <span className="text-lab-muted truncate">tap expression or result to paste</span>
             </div>
             {history.length > 0 && (
               <button
                 type="button"
                 onClick={onClearHistory}
                 title="Clear all history"
-                className="flex items-center gap-1 text-rose-400/80 hover:text-rose-300 cursor-pointer shrink-0"
+                className="flex items-center gap-1 text-lab-alpha hover:text-lab-soft cursor-pointer shrink-0"
               >
                 <Trash2 className="w-3 h-3" />
                 <span>Clear</span>
@@ -259,7 +292,7 @@ export const LcdPanel: React.FC<LcdPanelProps> = ({
             )}
           </div>
           {history.length === 0 ? (
-            <div className="px-3 py-4 text-center text-xs text-emerald-700">
+            <div className="px-3 py-4 text-center text-xs text-lab-muted">
               No calculations yet. Your saved history will appear here.
             </div>
           ) : (
@@ -270,8 +303,8 @@ export const LcdPanel: React.FC<LcdPanelProps> = ({
                   key={item.id}
                   className={`group px-3 py-2 transition-colors ${
                     activeHistoryIndex === idx
-                      ? 'bg-emerald-900/40'
-                      : 'hover:bg-emerald-950/35'
+                      ? 'bg-lab-bar/40'
+                      : 'hover:bg-lab-deep/35'
                   }`}
                 >
                   <div className="flex items-center justify-between gap-2">
@@ -295,12 +328,12 @@ export const LcdPanel: React.FC<LcdPanelProps> = ({
                             placeholder="Label (e.g. Z_th, I_load)"
                             maxLength={24}
                             autoFocus
-                            className="px-1.5 py-0.5 text-[11px] bg-emerald-950 text-emerald-100 border border-emerald-600/60 rounded outline-none w-36"
+                            className="px-1.5 py-0.5 text-[11px] bg-lab-deep text-lab-light border border-lab-border/60 rounded outline-none w-36"
                           />
                           <button
                             type="submit"
                             title="Save label"
-                            className="p-0.5 text-emerald-400 hover:text-emerald-200 cursor-pointer"
+                            className="p-0.5 text-lab-ink hover:text-lab-soft cursor-pointer"
                           >
                             <Check className="w-3.5 h-3.5" />
                           </button>
@@ -311,7 +344,7 @@ export const LcdPanel: React.FC<LcdPanelProps> = ({
                               setEditingId(null);
                             }}
                             title="Cancel"
-                            className="p-0.5 text-slate-400 hover:text-slate-200 cursor-pointer"
+                            className="p-0.5 text-lab-muted hover:text-lab-soft cursor-pointer"
                           >
                             <X className="w-3.5 h-3.5" />
                           </button>
@@ -324,18 +357,18 @@ export const LcdPanel: React.FC<LcdPanelProps> = ({
                           className="flex items-center gap-1 text-left cursor-pointer min-w-0"
                         >
                           {item.label ? (
-                            <span className="px-1.5 py-0.5 text-[10px] font-medium rounded bg-amber-500/15 text-amber-300 border border-amber-500/30 truncate max-w-[140px]">
+                            <span className="px-1.5 py-0.5 text-[10px] font-medium rounded bg-lab-accent/15 text-lab-soft border border-lab-accent/30 truncate max-w-[140px]">
                               {item.label}
                             </span>
                           ) : (
-                            <span className="text-[10px] text-emerald-800 group-hover:text-emerald-500">
+                            <span className="text-[10px] text-lab-muted group-hover:text-lab-ink">
                               + label
                             </span>
                           )}
-                          <Pencil className="w-3 h-3 text-emerald-600 group-hover:text-emerald-400 shrink-0" />
+                          <Pencil className="w-3 h-3 text-lab-muted group-hover:text-lab-ink shrink-0" />
                         </button>
                       )}
-                      <span className="text-[10px] text-emerald-700 font-mono shrink-0">
+                      <span className="text-[10px] text-lab-muted font-mono shrink-0">
                         {item.angleUnit}
                       </span>
                     </div>
@@ -346,7 +379,7 @@ export const LcdPanel: React.FC<LcdPanelProps> = ({
                         e.stopPropagation();
                         onDeleteHistory(item.id);
                       }}
-                      className="opacity-40 group-hover:opacity-100 text-rose-400/80 hover:text-rose-300 p-0.5 cursor-pointer shrink-0"
+                      className="opacity-75 group-hover:opacity-100 text-lab-alpha hover:text-lab-soft p-0.5 cursor-pointer shrink-0"
                       title="Delete entry"
                     >
                       <X className="w-3.5 h-3.5" />
@@ -358,7 +391,7 @@ export const LcdPanel: React.FC<LcdPanelProps> = ({
                       type="button"
                       onClick={() => onSelectHistory(item.expression)}
                       title="Paste expression into input"
-                      className="text-xs font-mono text-emerald-200/90 truncate underline decoration-dotted decoration-emerald-800 hover:text-emerald-100 hover:decoration-emerald-400 cursor-pointer text-left"
+                      className="text-xs font-mono text-lab-soft truncate underline decoration-dotted decoration-lab-border hover:text-lab-light hover:decoration-lab-ink cursor-pointer text-left"
                     >
                       {item.expression}
                     </button>
@@ -366,19 +399,19 @@ export const LcdPanel: React.FC<LcdPanelProps> = ({
                       type="button"
                       onClick={() => pasteResult(item.resultSummary)}
                       title="Paste result into input"
-                      className="text-xs font-mono text-emerald-400 font-semibold shrink-0 underline decoration-dotted decoration-emerald-800 hover:text-emerald-200 hover:decoration-emerald-400 cursor-pointer"
+                      className="text-xs font-mono text-lab-ink font-semibold shrink-0 underline decoration-dotted decoration-lab-border hover:text-lab-soft hover:decoration-lab-ink cursor-pointer"
                     >
                       = {item.resultSummary}
                     </button>
                   </div>
                   {(item.rectSummary || item.polarSummary) && (
-                    <div className="mt-0.5 text-[10px] font-mono text-violet-300/80 flex justify-end gap-2 flex-wrap">
+                    <div className="mt-0.5 text-[10px] font-mono text-lab-soft flex justify-end gap-2 flex-wrap">
                       {item.rectSummary && (
                         <button
                           type="button"
                           onClick={() => pasteResult(item.rectSummary!)}
                           title="Paste rectangular result"
-                          className="underline decoration-dotted decoration-violet-800 hover:text-violet-200 cursor-pointer"
+                          className="underline decoration-dotted decoration-lab-border hover:text-lab-soft cursor-pointer"
                         >
                           {item.rectSummary}
                         </button>
@@ -388,7 +421,7 @@ export const LcdPanel: React.FC<LcdPanelProps> = ({
                           type="button"
                           onClick={() => pasteResult(item.polarSummary!)}
                           title="Paste polar result"
-                          className="underline decoration-dotted decoration-violet-800 hover:text-violet-200 cursor-pointer"
+                          className="underline decoration-dotted decoration-lab-border hover:text-lab-soft cursor-pointer"
                         >
                           {item.polarSummary}
                         </button>
@@ -404,17 +437,30 @@ export const LcdPanel: React.FC<LcdPanelProps> = ({
 
       {/* Mode-specific embedded panel (Matrix, Complex Matrix, Base-N, Vector, Equation) */}
       {children ? (
-        <div className="p-3">{children}</div>
+        <div data-mode-panel className="p-3">{children}</div>
       ) : (
         /* Standard / Complex Natural Textbook Display */
         <div
-          className="px-3.5 pt-3 pb-3.5 flex flex-col justify-between min-h-[138px]"
+          className="relative px-3.5 pt-3 pb-3.5 flex flex-col justify-between min-h-[138px]"
           onClick={() => onFocusMainDisplay?.()}
         >
-          {/* Natural Textbook Input Line */}
-          <div className="min-h-[42px] flex items-center overflow-x-auto pb-1">
+          <MiniGraph
+            expression={expression}
+            angleUnit={angleUnit}
+            scope={scope}
+            formulas={formulas}
+            enabled={!children}
+          />
+
+          <div className="cl-lcd-content relative flex flex-col justify-between flex-1">
+          {/* Natural Textbook Input Line — tap anywhere to move the cursor */}
+          <div
+            className="cl-lcd-input-line min-h-[42px] flex items-center overflow-x-auto pb-1 cursor-text"
+            onClick={handleExpressionClick}
+            title="Tap to move the cursor"
+          >
             <div
-              className="katex-lcd text-emerald-100 text-lg sm:text-xl tracking-wide whitespace-nowrap"
+              className="katex-lcd text-lab-light text-lg sm:text-xl tracking-wide whitespace-nowrap"
               dangerouslySetInnerHTML={{ __html: inputHtml }}
             />
           </div>
@@ -427,34 +473,34 @@ export const LcdPanel: React.FC<LcdPanelProps> = ({
             {livePreview && !livePreview.isError && livePreview.primaryText ? (
               livePreview.isComplex && livePreview.rectText && livePreview.polarText ? (
                 <div className="w-full grid grid-cols-2 gap-1.5 text-[11px]" title="Live preview (press = to commit)">
-                  <span className="truncate text-emerald-400/60 px-1.5 py-0.5 rounded bg-emerald-950/20 border border-emerald-900/25">
-                    <span className="text-emerald-700/80 mr-1">≈</span>{livePreview.rectText}
+                  <span className="truncate text-lab-ink px-1.5 py-0.5 rounded bg-lab-deep/20 border border-lab-deep/25">
+                    <span className="text-lab-muted mr-1">≈</span>{livePreview.rectText}
                   </span>
-                  <span className="truncate text-right text-violet-300/60 px-1.5 py-0.5 rounded bg-violet-950/15 border border-violet-900/25">
+                  <span className="truncate text-right text-lab-soft px-1.5 py-0.5 rounded bg-lab-deep/15 border border-lab-border/25">
                     {livePreview.polarText}
                   </span>
                 </div>
               ) : livePreview.exactText ? (
                 <div className="w-full grid grid-cols-2 gap-1.5 text-[11px]" title="Live preview (press = to commit)">
-                  <span className="truncate text-amber-300/55 px-1.5 py-0.5 rounded bg-amber-950/10 border border-amber-900/25">
-                    <span className="text-amber-700/80 mr-1">≈ exact</span>{livePreview.exactText}
+                  <span className="truncate text-lab-soft px-1.5 py-0.5 rounded bg-lab-deep/10 border border-lab-border/25">
+                    <span className="text-lab-muted mr-1">≈ exact</span>{livePreview.exactText}
                   </span>
-                  <span className="truncate text-right text-emerald-400/60 px-1.5 py-0.5 rounded bg-emerald-950/20 border border-emerald-900/25">
-                    <span className="text-emerald-700/80 mr-1">dec</span>{livePreview.primaryText}
+                  <span className="truncate text-right text-lab-ink px-1.5 py-0.5 rounded bg-lab-deep/20 border border-lab-deep/25">
+                    <span className="text-lab-muted mr-1">dec</span>{livePreview.primaryText}
                   </span>
                 </div>
               ) : (
-                <span className="text-emerald-400/60 truncate" title="Live preview (press = to commit)">
+                <span className="text-lab-ink truncate" title="Live preview (press = to commit)">
                   ≈ {livePreview.primaryText}
                 </span>
               )
             ) : expression.trim() ? (
-              <span className="text-emerald-900/60 text-[10px] tracking-wide select-none">…</span>
+              <span className="text-lab-muted text-[10px] tracking-wide select-none">…</span>
             ) : null}
           </div>
 
           {parameterHint && (
-            <div className="text-[10px] font-mono text-teal-400/90 truncate">
+            <div className="text-[10px] font-mono text-lab-ink truncate">
               ↳ {parameterHint}
             </div>
           )}
@@ -467,7 +513,7 @@ export const LcdPanel: React.FC<LcdPanelProps> = ({
                   e.stopPropagation();
                   onSendToGraph();
                 }}
-                className="flex items-center gap-1 px-1.5 py-0.5 rounded bg-sky-500/20 hover:bg-sky-500/35 border border-sky-500/40 text-sky-200 text-[10px] cursor-pointer"
+                className="flex items-center gap-1 px-1.5 py-0.5 rounded bg-lab-base/20 hover:bg-lab-base/35 border border-lab-base/40 text-lab-soft text-[10px] cursor-pointer"
                 title="Plot this expression in Graph mode"
               >
                 <LineChart className="w-3 h-3" /> Send to Graph
@@ -476,52 +522,52 @@ export const LcdPanel: React.FC<LcdPanelProps> = ({
           )}
 
           {/* Committed Result Area */}
-          <div className="mt-1.5 pt-2 border-t border-emerald-900/40 min-h-[44px] flex items-end justify-end">
+          <div className="mt-1.5 pt-2 border-t border-lab-deep/40 min-h-[44px] flex items-end justify-end">
             {activeResult ? (
               activeResult.isError ? (
-                <div className="text-rose-400 font-mono text-base font-semibold">
+                <div className="text-lab-alpha font-mono text-base font-semibold">
                   {activeResult.errorMessage || 'Syntax ERROR'}
                 </div>
               ) : activeResult.isComplex && activeResult.rectLatex && activeResult.polarLatex ? (
                 /* Side-by-Side Rectangular + Polar Display */
                 <div className="w-full grid grid-cols-2 gap-2">
                   <div
-                    className={`rounded-lg bg-emerald-950/40 border px-2.5 py-1.5 flex flex-col ${
+                    className={`rounded-lg bg-lab-deep/40 border px-2.5 py-1.5 flex flex-col ${
                       activeResult.forcedComplexFormat === 'rect'
-                        ? 'border-emerald-400/80 ring-1 ring-emerald-400/40'
-                        : 'border-emerald-800/40'
+                        ? 'border-lab-ink/80 ring-1 ring-lab-ink/40'
+                        : 'border-lab-border/40'
                     }`}
                   >
-                    <span className="text-[9px] font-mono uppercase tracking-wider text-emerald-500/90 flex items-center justify-between">
+                    <span className="text-[9px] font-mono uppercase tracking-wider text-lab-ink flex items-center justify-between">
                       <span>Rectangular (a + bi)</span>
                       {activeResult.forcedComplexFormat === 'rect' && (
-                        <span className="text-emerald-300 font-bold">▸</span>
+                        <span className="text-lab-soft font-bold">▸</span>
                       )}
                     </span>
                     <div
-                      className="mt-0.5 text-emerald-100 text-sm sm:text-base font-semibold overflow-x-auto whitespace-nowrap"
+                      className="mt-0.5 text-lab-light text-sm sm:text-base font-semibold overflow-x-auto whitespace-nowrap"
                       dangerouslySetInnerHTML={{
                         __html: renderKatexHtml(activeResult.rectLatex, false),
                       }}
                     />
                   </div>
                   <div
-                    className={`rounded-lg bg-violet-950/30 border px-2.5 py-1.5 flex flex-col ${
+                    className={`rounded-lg bg-lab-deep/30 border px-2.5 py-1.5 flex flex-col ${
                       activeResult.forcedComplexFormat === 'polar'
-                        ? 'border-violet-400/80 ring-1 ring-violet-400/40'
-                        : 'border-violet-700/40'
+                        ? 'border-lab-imag/80 ring-1 ring-lab-imag/40'
+                        : 'border-lab-border/40'
                     }`}
                   >
-                    <span className="text-[9px] font-mono uppercase tracking-wider text-violet-400/90 flex items-center justify-between">
+                    <span className="text-[9px] font-mono uppercase tracking-wider text-lab-imag flex items-center justify-between">
                       <span>
                         Polar (r ∠ θ{angleUnit === 'DEG' ? '°' : ' rad'})
                       </span>
                       {activeResult.forcedComplexFormat === 'polar' && (
-                        <span className="text-violet-300 font-bold">▸</span>
+                        <span className="text-lab-soft font-bold">▸</span>
                       )}
                     </span>
                     <div
-                      className="mt-0.5 text-violet-100 text-sm sm:text-base font-semibold overflow-x-auto whitespace-nowrap"
+                      className="mt-0.5 text-lab-light text-sm sm:text-base font-semibold overflow-x-auto whitespace-nowrap"
                       dangerouslySetInnerHTML={{
                         __html: renderKatexHtml(activeResult.polarLatex, false),
                       }}
@@ -532,11 +578,11 @@ export const LcdPanel: React.FC<LcdPanelProps> = ({
                 /* Exact + Decimal Together for Fractions / Surds */
                 <div className="w-full space-y-1">
                   <div className="grid grid-cols-2 gap-1.5 text-[11px] font-mono">
-                    <span className="truncate text-amber-300/85 px-1.5 py-0.5 rounded bg-amber-950/20 border border-amber-900/40">
+                    <span className="truncate text-lab-soft px-1.5 py-0.5 rounded bg-lab-deep/20 border border-lab-border/40">
                       EXACT: {activeResult.exactText}
                       {activeResult.mixedText ? ` (${activeResult.mixedText})` : ''}
                     </span>
-                    <span className="truncate text-right text-emerald-400/80 px-1.5 py-0.5 rounded bg-emerald-950/35 border border-emerald-900/40">
+                    <span className="truncate text-right text-lab-ink px-1.5 py-0.5 rounded bg-lab-deep/35 border border-lab-deep/40">
                       DEC: {activeResult.primaryText}
                     </span>
                   </div>
@@ -544,8 +590,8 @@ export const LcdPanel: React.FC<LcdPanelProps> = ({
                     <div
                       className={`text-xl sm:text-2xl font-semibold overflow-x-auto whitespace-nowrap ${
                         displayFormat === 'EXACT' || displayFormat === 'MIXED'
-                          ? 'text-amber-200'
-                          : 'text-emerald-200'
+                          ? 'text-lab-accent'
+                          : 'text-lab-soft'
                       }`}
                       dangerouslySetInnerHTML={{
                         __html: renderKatexHtml(formattedResultLatex, false),
@@ -555,7 +601,7 @@ export const LcdPanel: React.FC<LcdPanelProps> = ({
                 </div>
               ) : (
                 <div
-                  className="text-emerald-200 text-xl sm:text-2xl font-semibold overflow-x-auto whitespace-nowrap"
+                  className="text-lab-soft text-xl sm:text-2xl font-semibold overflow-x-auto whitespace-nowrap"
                   dangerouslySetInnerHTML={{
                     __html: renderKatexHtml(formattedResultLatex, false),
                   }}
@@ -566,11 +612,12 @@ export const LcdPanel: React.FC<LcdPanelProps> = ({
                 type="button"
                 onClick={onToggleHistory}
                 title="Open History drawer (or swipe down on LCD)"
-                className="text-xs font-mono text-emerald-800/80 hover:text-emerald-500 cursor-pointer select-none"
+                className="cl-ready-line text-xs font-mono cursor-pointer select-none"
               >
                 Ready · Swipe down or tap for History
               </button>
             )}
+          </div>
           </div>
         </div>
       )}

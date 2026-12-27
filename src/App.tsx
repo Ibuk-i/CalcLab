@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { Moon, Sun } from 'lucide-react';
 import { ConstOverlay } from './components/ConstOverlay';
 import { ConvOverlay } from './components/ConvOverlay';
 import { Keypad } from './components/Keypad';
@@ -29,6 +30,59 @@ const SETTINGS_STORAGE_KEY = 'fx991ex_pwa_settings_v1';
 const SCOPE_STORAGE_KEY = 'fx991ex_pwa_scope_v1';
 const FUNC_STORAGE_KEY = 'fx991ex_pwa_funcs_v1';
 
+// One-time cleanup of exact demo values written by earlier builds, so existing
+// installations start blank without touching any user-entered data.
+const LEGACY_CLEANUP_FLAG = 'fx991ex_pwa_demo_cleanup_v1';
+const LEGACY_DEMO_DATA: Record<string, unknown> = {
+  fx991ex_pwa_matrix_bank_v1: {
+    MatA: { rows: 2, cols: 2, cells: [['2', '1'], ['1', '1']] },
+    MatB: { rows: 2, cols: 2, cells: [['2', '-1'], ['-1', '2']] },
+    MatC: { rows: 2, cols: 3, cells: [['1', '0', '0'], ['0', '1', '0']] },
+    MatD: { rows: 3, cols: 2, cells: [['1', '0'], ['0', '1'], ['0', '0']] },
+  },
+  fx991ex_pwa_cmatrix_bank_v1: {
+    MatA: { rows: 2, cols: 2, cells: [['3+4i', '-2i'], ['-2i', '5∠30']] },
+    MatB: { rows: 2, cols: 2, cells: [['1∠0', '0'], ['0', '1∠0']] },
+    MatC: { rows: 2, cols: 3, cells: [['1', '0', '0'], ['0', '1', '0']] },
+    MatD: { rows: 3, cols: 2, cells: [['1', '0'], ['0', '1'], ['0', '0']] },
+  },
+  fx991ex_pwa_vector_bank_v1: {
+    VctA: { dim: 2, cells: ['1', '2'] },
+    VctB: { dim: 2, cells: ['3', '4'] },
+    VctC: { dim: 3, cells: ['2', '-1', '2'] },
+    VctD: { dim: 3, cells: ['1', '0', '0'] },
+  },
+  [FUNC_STORAGE_KEY]: { fxExpr: 'x^2 - 2', gxExpr: 'x + 1', hxExpr: '' },
+};
+
+function canonicalJson(value: unknown): string {
+  if (Array.isArray(value)) return `[${value.map(canonicalJson).join(',')}]`;
+  if (value && typeof value === 'object') {
+    const entries = Object.entries(value as Record<string, unknown>)
+      .sort(([a], [b]) => a.localeCompare(b))
+      .map(([k, v]) => `${JSON.stringify(k)}:${canonicalJson(v)}`);
+    return `{${entries.join(',')}}`;
+  }
+  return JSON.stringify(value);
+}
+
+function clearLegacyDemoData() {
+  try {
+    if (localStorage.getItem(LEGACY_CLEANUP_FLAG)) return;
+    localStorage.setItem(LEGACY_CLEANUP_FLAG, '1');
+    for (const [key, demo] of Object.entries(LEGACY_DEMO_DATA)) {
+      const raw = localStorage.getItem(key);
+      if (raw && canonicalJson(JSON.parse(raw)) === canonicalJson(demo)) {
+        localStorage.removeItem(key);
+      }
+    }
+  } catch {
+    // ignore storage errors
+  }
+}
+
+clearLegacyDemoData();
+
 export function App() {
   const [expression, setExpression] = useState<string>('');
   const [cursorPos, setCursorPos] = useState<number>(0);
@@ -41,6 +95,15 @@ export function App() {
       // ignore
     }
     return 'DEG';
+  });
+  const [theme, setTheme] = useState<'light' | 'dark'>(() => {
+    try {
+      const saved = localStorage.getItem(SETTINGS_STORAGE_KEY);
+      if (saved && JSON.parse(saved).theme === 'dark') return 'dark';
+    } catch {
+      // ignore
+    }
+    return 'light';
   });
   const [mode, setMode] = useState<CalcMode>('CALCULATE');
   const [shiftActive, setShiftActive] = useState(false);
@@ -63,16 +126,16 @@ export function App() {
   const [fxExpr, setFxExpr] = useState<string>(() => {
     try {
       const s = localStorage.getItem(FUNC_STORAGE_KEY);
-      if (s) return JSON.parse(s).fxExpr ?? 'x^2 - 2';
+      if (s) return JSON.parse(s).fxExpr ?? '';
     } catch { /* ignore */ }
-    return 'x^2 - 2';
+    return '';
   });
   const [gxExpr, setGxExpr] = useState<string>(() => {
     try {
       const s = localStorage.getItem(FUNC_STORAGE_KEY);
-      if (s) return JSON.parse(s).gxExpr ?? 'x + 1';
+      if (s) return JSON.parse(s).gxExpr ?? '';
     } catch { /* ignore */ }
-    return 'x + 1';
+    return '';
   });
   const [hxExpr, setHxExpr] = useState<string>(() => {
     try {
@@ -124,11 +187,18 @@ export function App() {
 
   useEffect(() => {
     try {
-      localStorage.setItem(SETTINGS_STORAGE_KEY, JSON.stringify({ angleUnit }));
+      localStorage.setItem(SETTINGS_STORAGE_KEY, JSON.stringify({ angleUnit, theme }));
     } catch {
       // ignore
     }
-  }, [angleUnit]);
+  }, [angleUnit, theme]);
+
+  useEffect(() => {
+    document.documentElement.dataset.theme = theme;
+    document
+      .querySelector('meta[name="theme-color"]')
+      ?.setAttribute('content', theme === 'dark' ? '#14232A' : '#C9D1D3');
+  }, [theme]);
 
   useEffect(() => {
     saveFormulas(formulas);
@@ -654,17 +724,28 @@ export function App() {
   };
 
   return (
-    <div className="min-h-screen w-full bg-[#090b0f] flex items-center justify-center p-2 sm:p-4">
-      <div className="w-full max-w-[440px] flex flex-col gap-3 rounded-2xl bg-[#11141a] border border-slate-800/80 p-3 sm:p-4 shadow-[0_20px_50px_rgba(0,0,0,0.6)]">
+    <div className="min-h-dvh w-full flex flex-col items-center p-2 sm:p-4">
+      <div className="w-full max-w-[440px] my-auto flex flex-col gap-3 rounded-2xl border cl-app-shell p-3 sm:p-4">
         {/* Brand Header */}
-        <div className="flex items-center justify-between px-1 select-none">
-          <div className="flex items-baseline gap-2">
-            <span className="text-xs font-bold tracking-[0.22em] uppercase text-slate-200">
+        <div className="flex items-center justify-between gap-2 px-1 select-none">
+          <div className="flex items-baseline gap-2 min-w-0">
+            <span className="text-xs font-bold tracking-[0.22em] uppercase cl-brand-name">
               CalcLab
             </span>
-            <span className="text-[10px] font-mono text-emerald-400/85">Scientific Calculator</span>
+            <span className="text-[10px] font-mono cl-brand-sub truncate">Scientific Calculator</span>
           </div>
-          <span className="text-[10px] font-mono text-slate-500">Natural-V.P.A.M.</span>
+          <div className="flex items-center gap-2 shrink-0">
+            <span className="text-[10px] font-mono cl-brand-meta">Natural-V.P.A.M.</span>
+            <button
+              type="button"
+              onClick={() => setTheme((t) => (t === 'light' ? 'dark' : 'light'))}
+              aria-label={theme === 'light' ? 'Switch to dark mode' : 'Switch to light mode'}
+              title={theme === 'light' ? 'Switch to dark mode' : 'Switch to light mode'}
+              className="cl-theme-toggle"
+            >
+              {theme === 'light' ? <Moon className="w-3.5 h-3.5" /> : <Sun className="w-3.5 h-3.5" />}
+            </button>
+          </div>
         </div>
 
         {/* Top LCD Panel + Overlays */}
@@ -712,8 +793,14 @@ export function App() {
             onClearHistory={() => setHistory([])}
             onOpenMenu={() => setMenuOpen(true)}
             onFocusMainDisplay={() => activeInput.clearActiveInput()}
+            onMoveCursor={(pos) => {
+              activeInput.clearActiveInput();
+              setCursorPos(pos);
+            }}
             parameterHint={parameterHint}
             onSendToGraph={canSendToGraph ? handleSendToGraph : undefined}
+            scope={scope}
+            formulas={formulas}
             activeHistoryIndex={historyOpen ? historyNavIdx : -1}
           >
             {renderModePanel()}

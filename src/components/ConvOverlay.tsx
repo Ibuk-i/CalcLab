@@ -43,15 +43,15 @@ export const ConvOverlay: React.FC<ConvOverlayProps> = ({ onInsert, onClose }) =
   }, [query, category]);
 
   return (
-    <div className="absolute inset-0 z-30 bg-[#08100d]/95 backdrop-blur-sm p-3 flex flex-col rounded-xl border border-amber-500/40">
+    <div className="absolute inset-0 z-30 bg-lab-deep/95 backdrop-blur-sm p-3 flex flex-col rounded-xl border border-lab-accent/40">
       <div className="flex items-center justify-between mb-1.5">
-        <span className="text-xs font-mono font-bold tracking-wider uppercase text-amber-300">
+        <span className="text-xs font-mono font-bold tracking-wider uppercase text-lab-soft">
           CONV (40) &amp; Unit Conversions
         </span>
         <button
           type="button"
           onClick={onClose}
-          className="p-1 rounded-md text-emerald-400 hover:bg-emerald-900/50 cursor-pointer"
+          className="p-1 rounded-md text-lab-ink hover:bg-lab-bar/50 cursor-pointer"
         >
           <X className="w-4 h-4" />
         </button>
@@ -66,8 +66,8 @@ export const ConvOverlay: React.FC<ConvOverlayProps> = ({ onInsert, onClose }) =
             onClick={() => setCategory(cat)}
             className={`px-1.5 py-0.5 rounded text-[9px] font-mono cursor-pointer border ${
               category === cat
-                ? 'bg-amber-500/25 text-amber-200 border-amber-400/60'
-                : 'bg-[#0d1914] text-emerald-500 border-emerald-900/60 hover:text-emerald-200'
+                ? 'bg-lab-accent/25 text-lab-soft border-lab-accent/60'
+                : 'bg-lab-bar text-lab-ink border-lab-deep/60 hover:text-lab-soft'
             }`}
           >
             {cat}
@@ -76,7 +76,7 @@ export const ConvOverlay: React.FC<ConvOverlayProps> = ({ onInsert, onClose }) =
       </div>
 
       {/* Quick Electrical Unit Chip Bar */}
-      <div className="flex flex-wrap gap-1 mb-1.5 pb-1.5 border-b border-emerald-900/50">
+      <div className="flex flex-wrap gap-1 mb-1.5 pb-1.5 border-b border-lab-deep/50">
         {QUICK_ELEC_CHIPS.map((chip) => (
           <button
             key={chip.label}
@@ -85,7 +85,7 @@ export const ConvOverlay: React.FC<ConvOverlayProps> = ({ onInsert, onClose }) =
               onInsert(chip.insert);
               onClose();
             }}
-            className="px-1.5 py-0.5 rounded bg-emerald-900/40 hover:bg-amber-500/20 border border-emerald-700/50 hover:border-amber-400/50 text-emerald-100 text-[10px] font-mono cursor-pointer"
+            className="px-1.5 py-0.5 rounded bg-lab-bar/40 hover:bg-lab-accent/20 border border-lab-border/50 hover:border-lab-accent/50 text-lab-light text-[10px] font-mono cursor-pointer"
           >
             {chip.label}
           </button>
@@ -93,14 +93,14 @@ export const ConvOverlay: React.FC<ConvOverlayProps> = ({ onInsert, onClose }) =
       </div>
 
       <div className="relative mb-1.5">
-        <Search className="w-3.5 h-3.5 text-emerald-500 absolute left-2.5 top-1/2 -translate-y-1/2" />
+        <Search className="w-3.5 h-3.5 text-lab-ink absolute left-2.5 top-1/2 -translate-y-1/2" />
         <input
           type="text"
           value={query}
           onChange={(e) => setQuery(e.target.value)}
           placeholder="Search 40 conversions (e.g. km, psi, degF, 01)..."
           autoFocus
-          className="w-full pl-8 pr-2 py-1.5 rounded-lg bg-[#0d1914] border border-emerald-800/60 text-xs font-mono text-emerald-100 outline-none focus:border-amber-400"
+          className="w-full pl-8 pr-2 py-1.5 rounded-lg bg-lab-bar border border-lab-border/60 text-xs font-mono text-lab-light outline-none focus:border-lab-accent"
         />
       </div>
 
@@ -113,13 +113,13 @@ export const ConvOverlay: React.FC<ConvOverlayProps> = ({ onInsert, onClose }) =
               onInsert(c.insert);
               onClose();
             }}
-            className="flex items-center justify-between gap-1 px-2 py-1.5 rounded bg-[#0e1b16] hover:bg-amber-500/15 border border-emerald-900/50 hover:border-amber-400/50 text-left font-mono cursor-pointer"
+            className="flex items-center justify-between gap-1 px-2 py-1.5 rounded bg-lab-bar hover:bg-lab-accent/15 border border-lab-deep/50 hover:border-lab-accent/50 text-left font-mono cursor-pointer"
           >
             <div className="flex items-center gap-1.5 min-w-0">
-              <span className="text-[10px] text-amber-400 font-bold shrink-0">{c.num}</span>
-              <span className="text-[11px] text-emerald-100 truncate">{c.label}</span>
+              <span className="text-[10px] text-lab-accent font-bold shrink-0">{c.num}</span>
+              <span className="text-[11px] text-lab-light truncate">{c.label}</span>
             </div>
-            <span className="text-[9px] text-emerald-500 shrink-0">{c.factor}</span>
+            <span className="text-[9px] text-lab-ink shrink-0">{c.factor}</span>
           </button>
         ))}
       </div>

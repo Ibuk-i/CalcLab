@@ -111,8 +111,8 @@ export const MathBoxPanel: React.FC = () => {
             onClick={() => setTab('DICE')}
             className={`flex items-center gap-1 px-2 py-1 rounded cursor-pointer ${
               tab === 'DICE'
-                ? 'bg-emerald-500/25 text-emerald-200 border border-emerald-400/50'
-                : 'bg-emerald-950/60 text-emerald-500 border border-transparent'
+                ? 'bg-lab-action-hover/25 text-lab-soft border border-lab-ink/50'
+                : 'bg-lab-deep/60 text-lab-ink border border-transparent'
             }`}
           >
             <Dices className="w-3.5 h-3.5" /> Dice Roll
@@ -122,8 +122,8 @@ export const MathBoxPanel: React.FC = () => {
             onClick={() => setTab('COIN')}
             className={`flex items-center gap-1 px-2 py-1 rounded cursor-pointer ${
               tab === 'COIN'
-                ? 'bg-amber-500/20 text-amber-200 border border-amber-400/50'
-                : 'bg-emerald-950/60 text-emerald-500 border border-transparent'
+                ? 'bg-lab-accent/20 text-lab-soft border border-lab-accent/50'
+                : 'bg-lab-deep/60 text-lab-ink border border-transparent'
             }`}
           >
             <Coins className="w-3.5 h-3.5" /> Coin Toss
@@ -133,7 +133,7 @@ export const MathBoxPanel: React.FC = () => {
         <button
           type="button"
           onClick={tab === 'DICE' ? resetDice : resetCoin}
-          className="flex items-center gap-1 px-2 py-1 rounded bg-slate-800/70 hover:bg-slate-700/80 text-slate-300 border border-slate-600/50 cursor-pointer"
+          className="flex items-center gap-1 px-2 py-1 rounded bg-lab-frame/70 hover:bg-lab-border/80 text-lab-soft border border-lab-border/50 cursor-pointer"
           title="Reset stats"
         >
           <RotateCcw className="w-3 h-3" /> Reset
@@ -144,7 +144,7 @@ export const MathBoxPanel: React.FC = () => {
         <div className="space-y-2">
           <div className="grid grid-cols-2 gap-2">
             <div className="space-y-1">
-              <div className="text-[10px] text-emerald-500">Dice (1–3)</div>
+              <div className="text-[10px] text-lab-ink">Dice (1–3)</div>
               <div className="flex items-center gap-1">
                 {[1, 2, 3].map((n) => (
                   <button
@@ -153,8 +153,8 @@ export const MathBoxPanel: React.FC = () => {
                     onClick={() => setDiceCount(n)}
                     className={`px-2 py-1 rounded text-[11px] cursor-pointer border ${
                       diceCount === n
-                        ? 'bg-emerald-600/40 text-emerald-100 border-emerald-400/50'
-                        : 'bg-emerald-950/60 text-emerald-500 border-emerald-900/40'
+                        ? 'bg-lab-action/40 text-lab-light border-lab-ink/50'
+                        : 'bg-lab-deep/60 text-lab-ink border-lab-deep/40'
                     }`}
                   >
                     {n}
@@ -164,7 +164,7 @@ export const MathBoxPanel: React.FC = () => {
             </div>
 
             <div className="space-y-1">
-              <div className="text-[10px] text-emerald-500">Rolls</div>
+              <div className="text-[10px] text-lab-ink">Rolls</div>
               <div className="flex items-center gap-1 flex-wrap">
                 {ROLL_PRESETS.map((n) => (
                   <button
@@ -173,8 +173,8 @@ export const MathBoxPanel: React.FC = () => {
                     onClick={() => setRollTimes(n)}
                     className={`px-1.5 py-1 rounded text-[10px] cursor-pointer border ${
                       rollTimes === n
-                        ? 'bg-emerald-600/35 text-emerald-100 border-emerald-400/50'
-                        : 'bg-emerald-950/60 text-emerald-500 border-emerald-900/40'
+                        ? 'bg-lab-action/35 text-lab-light border-lab-ink/50'
+                        : 'bg-lab-deep/60 text-lab-ink border-lab-deep/40'
                     }`}
                   >
                     {n}
@@ -186,7 +186,7 @@ export const MathBoxPanel: React.FC = () => {
                   max={500}
                   value={rollTimes}
                   onChange={(e) => setRollTimes(clampInt(Number(e.target.value) || 1, 1, 500))}
-                  className="w-14 px-1.5 py-1 rounded bg-emerald-950/70 border border-emerald-800/60 text-emerald-200 text-[10px] outline-none"
+                  className="w-14 px-1.5 py-1 rounded bg-lab-deep/70 border border-lab-border/60 text-lab-soft text-[10px] outline-none"
                   title="Custom number of rolls (1-500)"
                 />
               </div>
@@ -196,37 +196,37 @@ export const MathBoxPanel: React.FC = () => {
           <button
             type="button"
             onClick={runDice}
-            className="w-full py-1.5 rounded bg-emerald-600/35 hover:bg-emerald-600/50 text-emerald-100 border border-emerald-400/50 font-bold cursor-pointer"
+            className="w-full py-1.5 rounded bg-lab-action/35 hover:bg-lab-action/50 text-lab-light border border-lab-ink/50 font-bold cursor-pointer"
           >
             Roll {diceCount} {diceCount === 1 ? 'Die' : 'Dice'} × {clampInt(rollTimes, 1, 500)}
           </button>
 
-          <div className="rounded-lg border border-emerald-900/50 bg-emerald-950/25 p-2 space-y-1.5">
-            <div className="flex items-center justify-between text-[10px] text-emerald-500">
+          <div className="rounded-lg border border-lab-deep/50 bg-lab-deep/25 p-2 space-y-1.5">
+            <div className="flex items-center justify-between text-[10px] text-lab-ink">
               <span>Last result</span>
-              {lastDiceRolls.length > 1 && <span className="text-emerald-700">showing last of {lastDiceRolls.length} rolls</span>}
+              {lastDiceRolls.length > 1 && <span className="text-lab-muted">showing last of {lastDiceRolls.length} rolls</span>}
             </div>
             {lastDice.length > 0 ? (
               <div className="flex items-center justify-center gap-2 py-1">
                 {lastDice.map((r, i) => (
                   <div
                     key={`${i}-${r}-${diceTotalRolled}`}
-                    className="w-9 h-9 rounded-lg bg-[#0a1511] border border-emerald-400/60 flex items-center justify-center text-base font-bold text-emerald-200 shadow-inner"
+                    className="w-9 h-9 rounded-lg bg-lab-bar border border-lab-ink/60 flex items-center justify-center text-base font-bold text-lab-soft shadow-inner"
                   >
                     {r}
                   </div>
                 ))}
-                <span className="text-emerald-400 ml-1">Sum = {lastDice.reduce((a, b) => a + b, 0)}</span>
+                <span className="text-lab-ink ml-1">Sum = {lastDice.reduce((a, b) => a + b, 0)}</span>
               </div>
             ) : (
-              <div className="text-center text-emerald-800 py-2">No rolls yet.</div>
+              <div className="text-center text-lab-muted py-2">No rolls yet.</div>
             )}
           </div>
 
-          <div className="rounded-lg border border-emerald-900/50 bg-[#08110e] p-2 space-y-1.5">
+          <div className="rounded-lg border border-lab-deep/50 bg-lab-deep p-2 space-y-1.5">
             <div className="flex items-center justify-between text-[10px]">
-              <span className="text-emerald-400 font-semibold">Frequency summary (faces 1–6)</span>
-              <span className="text-emerald-600">
+              <span className="text-lab-ink font-semibold">Frequency summary (faces 1–6)</span>
+              <span className="text-lab-muted">
                 Trials: {formatNum(diceTrials, 0)} · Dice: {diceTotalRolled}
               </span>
             </div>
@@ -236,20 +236,20 @@ export const MathBoxPanel: React.FC = () => {
                 const pct = diceTotalRolled ? (count / diceTotalRolled) * 100 : 0;
                 return (
                   <div key={face} className="grid grid-cols-[18px_1fr_44px_52px] items-center gap-1.5">
-                    <span className="text-emerald-300">{face}</span>
-                    <div className="h-2 rounded bg-emerald-950/80 border border-emerald-900/50 overflow-hidden">
+                    <span className="text-lab-soft">{face}</span>
+                    <div className="h-2 rounded bg-lab-deep/80 border border-lab-deep/50 overflow-hidden">
                       <div
-                        className="h-full bg-emerald-500/70"
+                        className="h-full bg-lab-action-hover/70"
                         style={{ width: `${(count / diceMaxFaceCount) * 100}%` }}
                       />
                     </div>
-                    <span className="text-right text-emerald-200">{count}</span>
-                    <span className="text-right text-emerald-500">{formatNum(pct, 2)}%</span>
+                    <span className="text-right text-lab-soft">{count}</span>
+                    <span className="text-right text-lab-ink">{formatNum(pct, 2)}%</span>
                   </div>
                 );
               })}
             </div>
-            <div className="text-[10px] text-emerald-600 pt-1 border-t border-emerald-900/40">
+            <div className="text-[10px] text-lab-muted pt-1 border-t border-lab-deep/40">
               Mean die value: {diceTotalRolled ? formatNum(diceSumTotal / diceTotalRolled, 4) : '—'}
             </div>
           </div>
@@ -258,7 +258,7 @@ export const MathBoxPanel: React.FC = () => {
         <div className="space-y-2">
           <div className="grid grid-cols-2 gap-2">
             <div className="space-y-1">
-              <div className="text-[10px] text-amber-500/90">Coins (1–3)</div>
+              <div className="text-[10px] text-lab-accent">Coins (1–3)</div>
               <div className="flex items-center gap-1">
                 {[1, 2, 3].map((n) => (
                   <button
@@ -267,8 +267,8 @@ export const MathBoxPanel: React.FC = () => {
                     onClick={() => setCoinCount(n)}
                     className={`px-2 py-1 rounded text-[11px] cursor-pointer border ${
                       coinCount === n
-                        ? 'bg-amber-600/35 text-amber-100 border-amber-400/50'
-                        : 'bg-emerald-950/60 text-emerald-500 border-emerald-900/40'
+                        ? 'bg-lab-accent/35 text-lab-light border-lab-accent/50'
+                        : 'bg-lab-deep/60 text-lab-ink border-lab-deep/40'
                     }`}
                   >
                     {n}
@@ -278,7 +278,7 @@ export const MathBoxPanel: React.FC = () => {
             </div>
 
             <div className="space-y-1">
-              <div className="text-[10px] text-amber-500/90">Tosses</div>
+              <div className="text-[10px] text-lab-accent">Tosses</div>
               <div className="flex items-center gap-1 flex-wrap">
                 {ROLL_PRESETS.map((n) => (
                   <button
@@ -287,8 +287,8 @@ export const MathBoxPanel: React.FC = () => {
                     onClick={() => setTossTimes(n)}
                     className={`px-1.5 py-1 rounded text-[10px] cursor-pointer border ${
                       tossTimes === n
-                        ? 'bg-amber-600/30 text-amber-100 border-amber-400/50'
-                        : 'bg-emerald-950/60 text-emerald-500 border-emerald-900/40'
+                        ? 'bg-lab-accent/30 text-lab-light border-lab-accent/50'
+                        : 'bg-lab-deep/60 text-lab-ink border-lab-deep/40'
                     }`}
                   >
                     {n}
@@ -300,7 +300,7 @@ export const MathBoxPanel: React.FC = () => {
                   max={500}
                   value={tossTimes}
                   onChange={(e) => setTossTimes(clampInt(Number(e.target.value) || 1, 1, 500))}
-                  className="w-14 px-1.5 py-1 rounded bg-emerald-950/70 border border-emerald-800/60 text-emerald-200 text-[10px] outline-none"
+                  className="w-14 px-1.5 py-1 rounded bg-lab-deep/70 border border-lab-border/60 text-lab-soft text-[10px] outline-none"
                   title="Custom number of tosses (1-500)"
                 />
               </div>
@@ -310,15 +310,15 @@ export const MathBoxPanel: React.FC = () => {
           <button
             type="button"
             onClick={runCoin}
-            className="w-full py-1.5 rounded bg-amber-600/30 hover:bg-amber-600/45 text-amber-100 border border-amber-400/50 font-bold cursor-pointer"
+            className="w-full py-1.5 rounded bg-lab-accent/30 hover:bg-lab-accent/45 text-lab-light border border-lab-accent/50 font-bold cursor-pointer"
           >
             Toss {coinCount} {coinCount === 1 ? 'Coin' : 'Coins'} × {clampInt(tossTimes, 1, 500)}
           </button>
 
-          <div className="rounded-lg border border-amber-900/40 bg-amber-950/10 p-2 space-y-1.5">
-            <div className="flex items-center justify-between text-[10px] text-amber-500/90">
+          <div className="rounded-lg border border-lab-border/40 bg-lab-deep/10 p-2 space-y-1.5">
+            <div className="flex items-center justify-between text-[10px] text-lab-accent">
               <span>Last result</span>
-              {lastCoinTosses.length > 1 && <span className="text-amber-700/80">showing last of {lastCoinTosses.length} tosses</span>}
+              {lastCoinTosses.length > 1 && <span className="text-lab-muted">showing last of {lastCoinTosses.length} tosses</span>}
             </div>
             {lastCoins.length > 0 ? (
               <div className="flex items-center justify-center gap-2 py-1">
@@ -327,8 +327,8 @@ export const MathBoxPanel: React.FC = () => {
                     key={`${i}-${c}-${totalCoins}`}
                     className={`w-9 h-9 rounded-full border flex items-center justify-center text-sm font-bold ${
                       c === 'H'
-                        ? 'bg-amber-500/20 border-amber-400 text-amber-200'
-                        : 'bg-slate-800 border-slate-500 text-slate-200'
+                        ? 'bg-lab-accent/20 border-lab-accent text-lab-soft'
+                        : 'bg-lab-frame border-lab-border text-lab-soft'
                     }`}
                   >
                     {c}
@@ -336,34 +336,34 @@ export const MathBoxPanel: React.FC = () => {
                 ))}
               </div>
             ) : (
-              <div className="text-center text-emerald-800 py-2">No tosses yet.</div>
+              <div className="text-center text-lab-muted py-2">No tosses yet.</div>
             )}
           </div>
 
-          <div className="rounded-lg border border-emerald-900/50 bg-[#08110e] p-2 space-y-2">
+          <div className="rounded-lg border border-lab-deep/50 bg-lab-deep p-2 space-y-2">
             <div className="flex items-center justify-between text-[10px]">
-              <span className="text-emerald-400 font-semibold">Coin toss summary</span>
-              <span className="text-emerald-600">Total flips: {totalCoins}</span>
+              <span className="text-lab-ink font-semibold">Coin toss summary</span>
+              <span className="text-lab-muted">Total flips: {totalCoins}</span>
             </div>
 
             <div className="space-y-1.5">
               <div className="space-y-0.5">
                 <div className="flex items-center justify-between text-[11px]">
-                  <span className="text-amber-200">Heads</span>
-                  <span className="text-amber-100">{heads} <span className="text-amber-500/90">({formatNum(headsPct, 2)}%)</span></span>
+                  <span className="text-lab-soft">Heads</span>
+                  <span className="text-lab-light">{heads} <span className="text-lab-accent">({formatNum(headsPct, 2)}%)</span></span>
                 </div>
-                <div className="h-2 rounded bg-emerald-950/80 border border-emerald-900/50 overflow-hidden">
-                  <div className="h-full bg-amber-500/70" style={{ width: `${headsPct}%` }} />
+                <div className="h-2 rounded bg-lab-deep/80 border border-lab-deep/50 overflow-hidden">
+                  <div className="h-full bg-lab-accent/70" style={{ width: `${headsPct}%` }} />
                 </div>
               </div>
 
               <div className="space-y-0.5">
                 <div className="flex items-center justify-between text-[11px]">
-                  <span className="text-slate-200">Tails</span>
-                  <span className="text-slate-100">{tails} <span className="text-slate-400">({formatNum(tailsPct, 2)}%)</span></span>
+                  <span className="text-lab-soft">Tails</span>
+                  <span className="text-lab-light">{tails} <span className="text-lab-muted">({formatNum(tailsPct, 2)}%)</span></span>
                 </div>
-                <div className="h-2 rounded bg-emerald-950/80 border border-emerald-900/50 overflow-hidden">
-                  <div className="h-full bg-slate-400/70" style={{ width: `${tailsPct}%` }} />
+                <div className="h-2 rounded bg-lab-deep/80 border border-lab-deep/50 overflow-hidden">
+                  <div className="h-full bg-lab-muted/70" style={{ width: `${tailsPct}%` }} />
                 </div>
               </div>
             </div>

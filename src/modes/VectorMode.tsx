@@ -32,15 +32,14 @@ const BANK_KEY = 'fx991ex_pwa_vector_bank_v1';
 const ANS_KEY = 'fx991ex_pwa_vector_ans_v1';
 
 const resizeVec = (prev: string[], dim: 2 | 3): string[] =>
-  Array.from({ length: dim }, (_, i) => prev[i] ?? '0');
+  Array.from({ length: dim }, (_, i) => prev[i] ?? '');
 
-// Exact example vectors from Casio fx-991EX User's Guide p.29
 function getDefaultBank(): VectorBank {
   return {
-    VctA: { dim: 2, cells: ['1', '2'] },
-    VctB: { dim: 2, cells: ['3', '4'] },
-    VctC: { dim: 3, cells: ['2', '-1', '2'] },
-    VctD: { dim: 3, cells: ['1', '0', '0'] },
+    VctA: { dim: 2, cells: ['', ''] },
+    VctB: { dim: 2, cells: ['', ''] },
+    VctC: { dim: 3, cells: ['', '', ''] },
+    VctD: { dim: 3, cells: ['', '', ''] },
   };
 }
 
@@ -98,7 +97,7 @@ export const VectorPanel: React.FC<VectorPanelProps> = ({
   const cellRefs = useRef<(HTMLInputElement | null)[]>([]);
 
   // Calculation screen state
-  const [expr, setExpr] = useState<string>('VctA · VctB');
+  const [expr, setExpr] = useState<string>('');
   const [lastExprLabel, setLastExprLabel] = useState<string>('');
   const [calcResult, setCalcResult] = useState<VectorEvalOutcome | null>(null);
   const [showingVctAnsScreen, setShowingVctAnsScreen] = useState(false);
@@ -362,15 +361,15 @@ export const VectorPanel: React.FC<VectorPanelProps> = ({
   return (
     <div className="space-y-2 text-xs font-mono">
       {/* Top Mode Navigation Bar */}
-      <div className="flex items-center justify-between gap-1 pb-1 border-b border-emerald-900/50">
+      <div className="flex items-center justify-between gap-1 pb-1 border-b border-lab-deep/50">
         <div className="flex items-center gap-1">
           <button
             type="button"
             onClick={openDefineWizard}
             className={`px-1.5 py-0.5 rounded text-[10px] font-bold cursor-pointer border transition-colors ${
               view === 'DEFINE'
-                ? 'bg-emerald-500/25 text-emerald-100 border-emerald-400/60'
-                : 'bg-emerald-950/60 text-emerald-500 border-emerald-900/50 hover:text-emerald-200'
+                ? 'bg-lab-action-hover/25 text-lab-light border-lab-ink/60'
+                : 'bg-lab-deep/60 text-lab-ink border-lab-deep/50 hover:text-lab-soft'
             }`}
           >
             Define
@@ -380,8 +379,8 @@ export const VectorPanel: React.FC<VectorPanelProps> = ({
             onClick={openEditPicker}
             className={`px-1.5 py-0.5 rounded text-[10px] font-bold cursor-pointer border transition-colors ${
               view === 'EDIT_PICK' || view === 'EDIT'
-                ? 'bg-emerald-500/25 text-emerald-100 border-emerald-400/60'
-                : 'bg-emerald-950/60 text-emerald-500 border-emerald-900/50 hover:text-emerald-200'
+                ? 'bg-lab-action-hover/25 text-lab-light border-lab-ink/60'
+                : 'bg-lab-deep/60 text-lab-ink border-lab-deep/50 hover:text-lab-soft'
             }`}
           >
             Edit
@@ -391,8 +390,8 @@ export const VectorPanel: React.FC<VectorPanelProps> = ({
             onClick={() => openCalcScreen(true)}
             className={`flex items-center gap-1 px-1.5 py-0.5 rounded text-[10px] font-bold cursor-pointer border transition-colors ${
               view === 'CALC'
-                ? 'bg-sky-500/25 text-sky-100 border-sky-400/60'
-                : 'bg-emerald-950/60 text-emerald-500 border-emerald-900/50 hover:text-emerald-200'
+                ? 'bg-lab-base/25 text-lab-light border-lab-base/60'
+                : 'bg-lab-deep/60 text-lab-ink border-lab-deep/50 hover:text-lab-soft'
             }`}
           >
             <Calculator className="w-2.5 h-2.5" />
@@ -403,7 +402,7 @@ export const VectorPanel: React.FC<VectorPanelProps> = ({
         <button
           type="button"
           onClick={() => onOpenOptn?.()}
-          className="px-1.5 py-0.5 rounded text-[9.5px] font-bold bg-teal-950/70 text-teal-300 border border-teal-700/50 hover:bg-teal-900/60 cursor-pointer"
+          className="px-1.5 py-0.5 rounded text-[9.5px] font-bold bg-lab-deep/70 text-lab-soft border border-lab-border/50 hover:bg-lab-bar/60 cursor-pointer"
         >
           OPTN
         </button>
@@ -411,15 +410,15 @@ export const VectorPanel: React.FC<VectorPanelProps> = ({
 
       {/* ========================= VIEW: DEFINE WIZARD ========================= */}
       {view === 'DEFINE' && (
-        <div className="space-y-2.5 bg-[#07100c] p-2.5 rounded-lg border border-emerald-800/50">
+        <div className="space-y-2.5 bg-lab-deep p-2.5 rounded-lg border border-lab-border/50">
           {!defineSlot ? (
             <>
               <div className="flex items-center justify-between">
-                <span className="text-[11px] font-bold text-emerald-300 flex items-center gap-1.5">
-                  <MoveUpRight className="w-3.5 h-3.5 text-emerald-400" />
+                <span className="text-[11px] font-bold text-lab-soft flex items-center gap-1.5">
+                  <MoveUpRight className="w-3.5 h-3.5 text-lab-ink" />
                   Define Vector
                 </span>
-                <span className="text-[9.5px] text-emerald-600">2D / 3D</span>
+                <span className="text-[9.5px] text-lab-muted">2D / 3D</span>
               </div>
               <div className="grid grid-cols-2 gap-1.5">
                 {SLOTS.map((slot, idx) => (
@@ -427,13 +426,13 @@ export const VectorPanel: React.FC<VectorPanelProps> = ({
                     key={slot}
                     type="button"
                     onClick={() => setDefineSlot(slot)}
-                    className="flex items-center justify-between px-2.5 py-2 rounded bg-[#0d1914] hover:bg-emerald-900/40 border border-emerald-800/60 text-emerald-100 cursor-pointer active:scale-95"
+                    className="flex items-center justify-between px-2.5 py-2 rounded bg-lab-bar hover:bg-lab-bar/40 border border-lab-border/60 text-lab-light cursor-pointer active:scale-95"
                   >
                     <span>
-                      <span className="text-emerald-500 mr-1.5">{idx + 1}:</span>
+                      <span className="text-lab-ink mr-1.5">{idx + 1}:</span>
                       <span className="font-bold">{slot}</span>
                     </span>
-                    <span className="text-[10px] text-emerald-400/80">
+                    <span className="text-[10px] text-lab-ink">
                       {bank[slot].dim}D
                     </span>
                   </button>
@@ -443,13 +442,13 @@ export const VectorPanel: React.FC<VectorPanelProps> = ({
           ) : (
             <>
               <div className="flex items-center justify-between">
-                <span className="text-[11px] font-bold text-emerald-300">
+                <span className="text-[11px] font-bold text-lab-soft">
                   {defineSlot}: Dimension?
                 </span>
                 <button
                   type="button"
                   onClick={() => setDefineSlot(null)}
-                  className="text-[10px] text-emerald-500 hover:text-emerald-200 flex items-center gap-0.5 cursor-pointer"
+                  className="text-[10px] text-lab-ink hover:text-lab-soft flex items-center gap-0.5 cursor-pointer"
                 >
                   <ArrowLeft className="w-3 h-3" /> Back
                 </button>
@@ -462,8 +461,8 @@ export const VectorPanel: React.FC<VectorPanelProps> = ({
                     onClick={() => finalizeDefine(defineSlot, d)}
                     className={`py-3 rounded font-bold text-sm border cursor-pointer active:scale-95 ${
                       bank[defineSlot].dim === d
-                        ? 'bg-emerald-500/25 border-emerald-400/70 text-emerald-100'
-                        : 'bg-[#0d1914] border-emerald-800/60 text-emerald-300 hover:bg-emerald-900/40'
+                        ? 'bg-lab-action-hover/25 border-lab-ink/70 text-lab-light'
+                        : 'bg-lab-bar border-lab-border/60 text-lab-soft hover:bg-lab-bar/40'
                     }`}
                   >
                     {d}: {d} Dimensions
@@ -473,12 +472,12 @@ export const VectorPanel: React.FC<VectorPanelProps> = ({
             </>
           )}
 
-          <div className="flex items-center justify-between pt-1 border-t border-emerald-900/40 text-[9.5px] text-emerald-600">
+          <div className="flex items-center justify-between pt-1 border-t border-lab-deep/40 text-[9.5px] text-lab-muted">
             <span>{vctAns ? `VctAns: ${vctAns.dim}D` : 'VctAns: empty'}</span>
             <button
               type="button"
               onClick={() => openCalcScreen(true)}
-              className="text-sky-400 hover:text-sky-200 font-semibold cursor-pointer"
+              className="text-lab-base hover:text-lab-soft font-semibold cursor-pointer"
             >
               AC → Calculation Screen
             </button>
@@ -488,13 +487,13 @@ export const VectorPanel: React.FC<VectorPanelProps> = ({
 
       {/* ========================= VIEW: EDIT PICKER ========================= */}
       {view === 'EDIT_PICK' && (
-        <div className="space-y-2 bg-[#07100c] p-2.5 rounded-lg border border-emerald-800/50">
+        <div className="space-y-2 bg-lab-deep p-2.5 rounded-lg border border-lab-border/50">
           <div className="flex items-center justify-between">
-            <span className="text-[11px] font-bold text-emerald-300 flex items-center gap-1.5">
-              <Edit3 className="w-3.5 h-3.5 text-emerald-400" />
+            <span className="text-[11px] font-bold text-lab-soft flex items-center gap-1.5">
+              <Edit3 className="w-3.5 h-3.5 text-lab-ink" />
               Edit Vector
             </span>
-            <span className="text-[9.5px] text-emerald-600">Pick slot</span>
+            <span className="text-[9.5px] text-lab-muted">Pick slot</span>
           </div>
           <div className="grid grid-cols-2 gap-1.5">
             {SLOTS.map((slot, idx) => (
@@ -502,13 +501,13 @@ export const VectorPanel: React.FC<VectorPanelProps> = ({
                 key={slot}
                 type="button"
                 onClick={() => openEditor(slot)}
-                className="flex items-center justify-between px-2.5 py-2 rounded bg-[#0d1914] hover:bg-emerald-900/40 border border-emerald-800/60 text-emerald-100 cursor-pointer active:scale-95"
+                className="flex items-center justify-between px-2.5 py-2 rounded bg-lab-bar hover:bg-lab-bar/40 border border-lab-border/60 text-lab-light cursor-pointer active:scale-95"
               >
                 <span>
-                  <span className="text-emerald-500 mr-1.5">{idx + 1}:</span>
+                  <span className="text-lab-ink mr-1.5">{idx + 1}:</span>
                   <span className="font-bold">{slot}</span>
                 </span>
-                <span className="text-[10px] text-emerald-400/80">
+                <span className="text-[10px] text-lab-ink">
                   {bank[slot].dim}D
                 </span>
               </button>
@@ -532,8 +531,8 @@ export const VectorPanel: React.FC<VectorPanelProps> = ({
                   }}
                   className={`px-1.5 py-0.5 rounded text-[10px] font-bold cursor-pointer border ${
                     activeSlot === slot
-                      ? 'bg-emerald-500/25 text-emerald-100 border-emerald-400/60'
-                      : 'bg-emerald-950/60 text-emerald-500 border-emerald-900/50 hover:text-emerald-200'
+                      ? 'bg-lab-action-hover/25 text-lab-light border-lab-ink/60'
+                      : 'bg-lab-deep/60 text-lab-ink border-lab-deep/50 hover:text-lab-soft'
                   }`}
                 >
                   {slot.replace('Vct', '')}
@@ -552,8 +551,8 @@ export const VectorPanel: React.FC<VectorPanelProps> = ({
                   onClick={() => finalizeDefine(activeSlot, d)}
                   className={`px-1.5 py-0.5 rounded text-[9.5px] cursor-pointer border ${
                     current.dim === d
-                      ? 'bg-emerald-500/25 text-emerald-100 border-emerald-400/60 font-bold'
-                      : 'bg-emerald-950/70 text-emerald-500 border-emerald-900/60'
+                      ? 'bg-lab-action-hover/25 text-lab-light border-lab-ink/60 font-bold'
+                      : 'bg-lab-deep/70 text-lab-ink border-lab-deep/60'
                   }`}
                 >
                   {d}D
@@ -565,8 +564,8 @@ export const VectorPanel: React.FC<VectorPanelProps> = ({
                 title="Copy vector to another slot (STO)"
                 className={`px-1.5 py-0.5 rounded text-[9.5px] border cursor-pointer flex items-center gap-0.5 ${
                   stoMenuOpen
-                    ? 'bg-amber-500/25 text-amber-200 border-amber-400/60'
-                    : 'bg-emerald-950/70 text-amber-300/90 border-emerald-900/60'
+                    ? 'bg-lab-accent/25 text-lab-soft border-lab-accent/60'
+                    : 'bg-lab-deep/70 text-lab-soft border-lab-deep/60'
                 }`}
               >
                 <Copy className="w-2.5 h-2.5" /> STO
@@ -575,7 +574,7 @@ export const VectorPanel: React.FC<VectorPanelProps> = ({
                 type="button"
                 onClick={clearToZero}
                 title="Clear to zeros"
-                className="px-1.5 py-0.5 rounded text-[9.5px] bg-emerald-950/70 text-rose-400 border border-emerald-900/60 hover:text-rose-200 cursor-pointer"
+                className="px-1.5 py-0.5 rounded text-[9.5px] bg-lab-deep/70 text-lab-alpha border border-lab-deep/60 hover:text-lab-soft cursor-pointer"
               >
                 0
               </button>
@@ -583,14 +582,14 @@ export const VectorPanel: React.FC<VectorPanelProps> = ({
           </div>
 
           {stoMenuOpen && (
-            <div className="flex items-center gap-1 bg-amber-950/25 px-2 py-1 rounded border border-amber-600/40">
-              <span className="text-[9.5px] text-amber-300">Copy {activeSlot} →</span>
+            <div className="flex items-center gap-1 bg-lab-deep/25 px-2 py-1 rounded border border-lab-border/40">
+              <span className="text-[9.5px] text-lab-soft">Copy {activeSlot} →</span>
               {SLOTS.map((dest) => (
                 <button
                   key={dest}
                   type="button"
                   onClick={() => copyVectorToSlot(current, dest)}
-                  className="px-1.5 py-0.5 rounded text-[9.5px] bg-amber-500/20 hover:bg-amber-500/35 text-amber-100 border border-amber-500/40 cursor-pointer font-bold"
+                  className="px-1.5 py-0.5 rounded text-[9.5px] bg-lab-accent/20 hover:bg-lab-accent/35 text-lab-light border border-lab-accent/40 cursor-pointer font-bold"
                 >
                   {dest}
                 </button>
@@ -599,16 +598,16 @@ export const VectorPanel: React.FC<VectorPanelProps> = ({
           )}
 
           {/* Vertical Bracketed Column Vector (matching fx-991EX p.28) */}
-          <div className="bg-[#07100c] p-2.5 rounded-lg border border-emerald-800/50">
-            <div className="text-[10px] text-emerald-500 mb-1">
+          <div className="bg-lab-deep p-2.5 rounded-lg border border-lab-border/50">
+            <div className="text-[10px] text-lab-ink mb-1">
               {activeSlot}= ({current.dim}D column vector)
             </div>
             <div className="flex items-stretch max-w-[240px] mx-auto">
-              <div className="w-2 border-l-2 border-t-2 border-b-2 border-emerald-500/70 rounded-l-sm mr-2 shrink-0" />
+              <div className="w-2 border-l-2 border-t-2 border-b-2 border-lab-ink/70 rounded-l-sm mr-2 shrink-0" />
               <div className="flex-1 space-y-1">
                 {Array.from({ length: current.dim }).map((_, i) => (
                   <div key={`${activeSlot}-${i}`} className="flex items-center gap-2">
-                    <span className="w-4 text-[10px] text-emerald-500 text-right">
+                    <span className="w-4 text-[10px] text-lab-ink text-right">
                       {compLabels[i]}
                     </span>
                     <input
@@ -620,19 +619,19 @@ export const VectorPanel: React.FC<VectorPanelProps> = ({
                       onChange={(e) => updateCell(i, e.target.value)}
                       onKeyDown={(e) => handleCellKeyDown(e, i)}
                       onFocus={(e) => e.target.select()}
-                      className="flex-1 min-w-0 px-2 py-1 text-center text-xs rounded bg-[#0c1813] border border-emerald-800/60 text-emerald-100 outline-none focus:border-emerald-400"
+                      className="flex-1 min-w-0 px-2 py-1 text-center text-xs rounded bg-lab-bar border border-lab-border/60 text-lab-light outline-none focus:border-lab-ink"
                     />
                   </div>
                 ))}
               </div>
-              <div className="w-2 border-r-2 border-t-2 border-b-2 border-emerald-500/70 rounded-r-sm ml-2 shrink-0" />
+              <div className="w-2 border-r-2 border-t-2 border-b-2 border-lab-ink/70 rounded-r-sm ml-2 shrink-0" />
             </div>
           </div>
 
           <button
             type="button"
             onClick={() => openCalcScreen(true)}
-            className="w-full py-1.5 rounded bg-sky-600/25 hover:bg-sky-600/40 border border-sky-400/50 text-sky-100 font-bold text-[10.5px] cursor-pointer"
+            className="w-full py-1.5 rounded bg-lab-base/25 hover:bg-lab-base/40 border border-lab-base/50 text-lab-light font-bold text-[10.5px] cursor-pointer"
           >
             AC → Switch to Vector Calculation Screen
           </button>
@@ -642,8 +641,8 @@ export const VectorPanel: React.FC<VectorPanelProps> = ({
       {/* ========================= VIEW: CALCULATION SCREEN ========================= */}
       {view === 'CALC' && (
         <div className="space-y-2">
-          <div className="bg-[#07100c] p-2 rounded-lg border border-emerald-800/60 space-y-1.5">
-            <div className="flex items-center justify-between text-[9.5px] text-emerald-500">
+          <div className="bg-lab-deep p-2 rounded-lg border border-lab-border/60 space-y-1.5">
+            <div className="flex items-center justify-between text-[9.5px] text-lab-ink">
               <span>Vector Calculation ({angleUnit})</span>
               <span>{vctAns ? `VctAns: ${vctAns.dim}D` : 'VctAns: —'}</span>
             </div>
@@ -663,7 +662,7 @@ export const VectorPanel: React.FC<VectorPanelProps> = ({
                   }
                 }}
                 placeholder="e.g. VctA · VctB, VctA × VctB, Angle(VctA,VctB)"
-                className="flex-1 min-w-0 px-2 py-1.5 rounded bg-[#0c1914] border border-emerald-700/60 text-emerald-100 text-xs font-mono outline-none focus:border-emerald-400"
+                className="flex-1 min-w-0 px-2 py-1.5 rounded bg-lab-bar border border-lab-border/60 text-lab-light text-xs font-mono outline-none placeholder:text-lab-muted focus:border-lab-ink"
               />
               {expr && (
                 <button
@@ -674,7 +673,7 @@ export const VectorPanel: React.FC<VectorPanelProps> = ({
                     exprInputRef.current?.focus();
                   }}
                   title="Clear expression"
-                  className="p-1.5 rounded bg-emerald-950/70 hover:bg-rose-950/60 text-rose-400 border border-emerald-900/60 cursor-pointer"
+                  className="p-1.5 rounded bg-lab-deep/70 hover:bg-lab-deep/60 text-lab-alpha border border-lab-deep/60 cursor-pointer"
                 >
                   <Trash2 className="w-3.5 h-3.5" />
                 </button>
@@ -683,7 +682,7 @@ export const VectorPanel: React.FC<VectorPanelProps> = ({
                 type="button"
                 onClick={evaluateCalc}
                 title="Evaluate (=)"
-                className="px-2.5 py-1.5 rounded bg-emerald-600/80 hover:bg-emerald-500 text-white font-bold text-xs cursor-pointer flex items-center gap-1 shrink-0"
+                className="px-2.5 py-1.5 rounded bg-lab-action/80 hover:bg-lab-action-hover text-lab-light font-bold text-xs cursor-pointer flex items-center gap-1 shrink-0"
               >
                 <Play className="w-3 h-3" /> =
               </button>
@@ -697,7 +696,7 @@ export const VectorPanel: React.FC<VectorPanelProps> = ({
                 key={slot}
                 type="button"
                 onClick={() => insertCalcToken(slot)}
-                className="px-1.5 py-0.5 rounded bg-emerald-900/45 hover:bg-emerald-800/60 text-emerald-200 border border-emerald-700/45 text-[10px] cursor-pointer"
+                className="px-1.5 py-0.5 rounded bg-lab-bar/45 hover:bg-lab-frame/60 text-lab-soft border border-lab-border/45 text-[10px] cursor-pointer"
               >
                 {slot}
               </button>
@@ -705,7 +704,7 @@ export const VectorPanel: React.FC<VectorPanelProps> = ({
             <button
               type="button"
               onClick={() => insertCalcToken('VctAns')}
-              className="px-1.5 py-0.5 rounded bg-sky-900/40 hover:bg-sky-800/60 text-sky-200 border border-sky-700/45 text-[10px] cursor-pointer"
+              className="px-1.5 py-0.5 rounded bg-lab-bar/40 hover:bg-lab-frame/60 text-lab-soft border border-lab-border/45 text-[10px] cursor-pointer"
             >
               VctAns
             </button>
@@ -721,7 +720,7 @@ export const VectorPanel: React.FC<VectorPanelProps> = ({
                 key={label}
                 type="button"
                 onClick={() => insertCalcToken(tok)}
-                className="px-1.5 py-0.5 rounded bg-[#11221b] hover:bg-emerald-800/50 text-teal-200 border border-emerald-800/55 text-[10px] cursor-pointer"
+                className="px-1.5 py-0.5 rounded bg-lab-bar hover:bg-lab-frame/50 text-lab-soft border border-lab-border/55 text-[10px] cursor-pointer"
               >
                 {label}
               </button>
@@ -729,16 +728,16 @@ export const VectorPanel: React.FC<VectorPanelProps> = ({
           </div>
 
           {error && (
-            <div className="px-2 py-1.5 rounded bg-rose-950/35 border border-rose-700/50 text-rose-300 text-[10.5px]">
+            <div className="px-2 py-1.5 rounded bg-lab-deep/35 border border-lab-border/50 text-lab-soft text-[10.5px]">
               {error}
             </div>
           )}
 
           {/* Scalar Result (Dot Product, Abs, Angle) */}
           {calcResult?.kind === 'scalar' && (
-            <div className="p-2 rounded bg-[#07100c] border border-emerald-800/50 flex items-center justify-between gap-2">
-              <span className="text-[10.5px] text-emerald-500 truncate">{lastExprLabel} =</span>
-              <span className="text-sm font-bold text-emerald-100 shrink-0">
+            <div className="p-2 rounded bg-lab-deep border border-lab-border/50 flex items-center justify-between gap-2">
+              <span className="text-[10.5px] text-lab-ink truncate">{lastExprLabel} =</span>
+              <span className="text-sm font-bold text-lab-light shrink-0">
                 {calcResult.formatted}
               </span>
             </div>
@@ -746,30 +745,30 @@ export const VectorPanel: React.FC<VectorPanelProps> = ({
 
           {/* Vector Result (VctAns= column vector + optional 2D Rect/Polar dual view) */}
           {calcResult?.kind === 'vector' && (
-            <div className="p-2 rounded bg-[#07100c] border border-emerald-700/60 space-y-1.5">
+            <div className="p-2 rounded bg-lab-deep border border-lab-border/60 space-y-1.5">
               <div className="flex items-center justify-between gap-2">
-                <span className="text-[10px] text-emerald-400 font-bold truncate">
+                <span className="text-[10px] text-lab-ink font-bold truncate">
                   VctAns= ({calcResult.dim}D)
-                  <span className="ml-1 font-normal text-emerald-600">{lastExprLabel}</span>
+                  <span className="ml-1 font-normal text-lab-muted">{lastExprLabel}</span>
                 </span>
                 <button
                   type="button"
                   onClick={() => setStoMenuOpen((v) => !v)}
-                  className="px-1.5 py-0.5 rounded text-[9px] bg-amber-950/50 text-amber-300 border border-amber-700/50 hover:bg-amber-900/50 cursor-pointer flex items-center gap-0.5 shrink-0"
+                  className="px-1.5 py-0.5 rounded text-[9px] bg-lab-deep/50 text-lab-soft border border-lab-border/50 hover:bg-lab-bar/50 cursor-pointer flex items-center gap-0.5 shrink-0"
                 >
                   <Copy className="w-2.5 h-2.5" /> STO
                 </button>
               </div>
 
               {stoMenuOpen && (
-                <div className="flex items-center gap-1 bg-amber-950/25 px-2 py-1 rounded border border-amber-600/40">
-                  <span className="text-[9.5px] text-amber-300">VctAns →</span>
+                <div className="flex items-center gap-1 bg-lab-deep/25 px-2 py-1 rounded border border-lab-border/40">
+                  <span className="text-[9.5px] text-lab-soft">VctAns →</span>
                   {SLOTS.map((dest) => (
                     <button
                       key={dest}
                       type="button"
                       onClick={() => copyVectorToSlot(calcResult.stored, dest)}
-                      className="px-1.5 py-0.5 rounded text-[9.5px] bg-amber-500/20 hover:bg-amber-500/35 text-amber-100 border border-amber-500/40 cursor-pointer font-bold"
+                      className="px-1.5 py-0.5 rounded text-[9.5px] bg-lab-accent/20 hover:bg-lab-accent/35 text-lab-light border border-lab-accent/40 cursor-pointer font-bold"
                     >
                       {dest}
                     </button>
@@ -778,35 +777,35 @@ export const VectorPanel: React.FC<VectorPanelProps> = ({
               )}
 
               <div className="flex items-stretch max-w-[200px] mx-auto">
-                <div className="w-2 border-l-2 border-t-2 border-b-2 border-emerald-400/70 rounded-l-sm mr-2 shrink-0" />
+                <div className="w-2 border-l-2 border-t-2 border-b-2 border-lab-ink/70 rounded-l-sm mr-2 shrink-0" />
                 <div className="flex-1 space-y-1">
                   {calcResult.formatted.map((val, i) => (
                     <div
                       key={i}
-                      className="flex items-center justify-between px-2 py-0.5 rounded bg-emerald-950/50 border border-emerald-900/50 text-[11px]"
+                      className="flex items-center justify-between px-2 py-0.5 rounded bg-lab-deep/50 border border-lab-deep/50 text-[11px]"
                     >
-                      <span className="text-emerald-500">{compLabels[i]}</span>
-                      <span className="text-emerald-100 font-semibold">{val}</span>
+                      <span className="text-lab-ink">{compLabels[i]}</span>
+                      <span className="text-lab-light font-semibold">{val}</span>
                     </div>
                   ))}
                 </div>
-                <div className="w-2 border-r-2 border-t-2 border-b-2 border-emerald-400/70 rounded-r-sm ml-2 shrink-0" />
+                <div className="w-2 border-r-2 border-t-2 border-b-2 border-lab-ink/70 rounded-r-sm ml-2 shrink-0" />
               </div>
 
               {calcResult.polar2D && (
                 <div className="grid grid-cols-2 gap-1.5 text-[10px]">
-                  <div className="px-2 py-1 rounded bg-emerald-950/40 border border-emerald-800/40 text-emerald-100 truncate">
-                    <span className="text-[8.5px] text-emerald-500 mr-1 uppercase">Rect</span>
+                  <div className="px-2 py-1 rounded bg-lab-deep/40 border border-lab-border/40 text-lab-light truncate">
+                    <span className="text-[8.5px] text-lab-ink mr-1 uppercase">Rect</span>
                     ({calcResult.formatted[0]}, {calcResult.formatted[1]})
                   </div>
-                  <div className="px-2 py-1 rounded bg-violet-950/30 border border-violet-700/40 text-violet-200 truncate">
-                    <span className="text-[8.5px] text-violet-400 mr-1 uppercase">Polar</span>
+                  <div className="px-2 py-1 rounded bg-lab-deep/30 border border-lab-border/40 text-lab-soft truncate">
+                    <span className="text-[8.5px] text-lab-imag mr-1 uppercase">Polar</span>
                     {calcResult.polar2D.r} ∠ {calcResult.polar2D.theta}
                   </div>
                 </div>
               )}
 
-              <div className="text-[9px] text-emerald-600/90">
+              <div className="text-[9px] text-lab-muted">
                 Saved to VctAns · press +, −, ×, ÷, · to chain
               </div>
             </div>

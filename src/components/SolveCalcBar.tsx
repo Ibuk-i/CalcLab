@@ -232,20 +232,20 @@ export const SolveCalcBar: React.FC<SolveCalcBarProps> = ({
   const hasEquals = expression.includes('=');
 
   return (
-    <div className="p-2.5 rounded-lg bg-[#0b1411] border border-emerald-700/60 space-y-2 text-[11px] font-mono">
+    <div className="p-2.5 rounded-lg bg-lab-bar border border-lab-border/60 space-y-2 text-[11px] font-mono">
       {/* Header */}
       <div className="flex items-center justify-between gap-2">
         <div className="flex items-center gap-1.5 min-w-0">
           <span
             className={`px-1.5 py-0.5 rounded text-[9.5px] font-bold shrink-0 ${
               mode === 'SOLVE'
-                ? 'bg-amber-500/20 text-amber-300 border border-amber-500/40'
-                : 'bg-emerald-500/20 text-emerald-300 border border-emerald-500/40'
+                ? 'bg-lab-accent/20 text-lab-soft border border-lab-accent/40'
+                : 'bg-lab-action-hover/20 text-lab-soft border border-lab-ink/40'
             }`}
           >
             {mode}
           </span>
-          <span className="text-emerald-200/80 truncate text-[10.5px]">
+          <span className="text-lab-soft truncate text-[10.5px]">
             {expression.trim()
               ? mode === 'SOLVE' && !hasEquals
                 ? `${expression.trim()} = 0`
@@ -257,7 +257,7 @@ export const SolveCalcBar: React.FC<SolveCalcBarProps> = ({
           type="button"
           onClick={onClose}
           title="Close (AC)"
-          className="text-slate-400 hover:text-slate-200 cursor-pointer shrink-0"
+          className="text-lab-muted hover:text-lab-soft cursor-pointer shrink-0"
         >
           <X className="w-3.5 h-3.5" />
         </button>
@@ -266,7 +266,7 @@ export const SolveCalcBar: React.FC<SolveCalcBarProps> = ({
       {/* No Variables Case */}
       {detectedVars.length === 0 ? (
         <div className="flex items-center justify-between gap-2">
-          <span className="text-[10.5px] text-amber-300/90">
+          <span className="text-[10.5px] text-lab-soft">
             {mode === 'SOLVE'
               ? 'Variable ERROR — add a variable (e.g. x² + B = 0)'
               : 'No variables detected — evaluate formula directly.'}
@@ -275,7 +275,7 @@ export const SolveCalcBar: React.FC<SolveCalcBarProps> = ({
             <button
               type="button"
               onClick={() => onEvaluateWithVars(scope)}
-              className="px-2.5 py-1 rounded bg-emerald-600 hover:bg-emerald-500 text-white font-bold cursor-pointer shrink-0"
+              className="px-2.5 py-1 rounded bg-lab-action hover:bg-lab-action-hover text-lab-light font-bold cursor-pointer shrink-0"
             >
               Eval =
             </button>
@@ -299,8 +299,8 @@ export const SolveCalcBar: React.FC<SolveCalcBarProps> = ({
                   }}
                   className={`px-1.5 py-0.5 rounded text-[10px] border cursor-pointer ${
                     isActive
-                      ? 'bg-emerald-500/30 border-emerald-400 text-emerald-50 font-bold'
-                      : 'bg-[#07100c] border-emerald-900/60 text-emerald-400/90 hover:border-emerald-700'
+                      ? 'bg-lab-action-hover/30 border-lab-ink text-lab-light font-bold'
+                      : 'bg-lab-deep border-lab-deep/60 text-lab-ink hover:border-lab-border'
                   }`}
                 >
                   {v}={getDraft(v)}
@@ -311,8 +311,8 @@ export const SolveCalcBar: React.FC<SolveCalcBarProps> = ({
 
           {!calcDone ? (
             <div className="flex items-center gap-1.5">
-              <div className="flex-1 flex items-center gap-1.5 bg-[#07100c] px-2 py-1 rounded border border-emerald-600/60">
-                <span className="text-rose-400 font-bold shrink-0">{currentVar} =</span>
+              <div className="flex-1 flex items-center gap-1.5 bg-lab-deep px-2 py-1 rounded border border-lab-border/60">
+                <span className="text-lab-alpha font-bold shrink-0">{currentVar} =</span>
                 <input
                   ref={inputRef}
                   type="text"
@@ -324,10 +324,10 @@ export const SolveCalcBar: React.FC<SolveCalcBarProps> = ({
                       handleCalcStepSubmit();
                     }
                   }}
-                  className="flex-1 min-w-0 bg-transparent text-emerald-100 outline-none text-xs"
+                  className="flex-1 min-w-0 bg-transparent text-lab-light outline-none text-xs"
                   placeholder="value or expr"
                 />
-                <span className="text-[9.5px] text-emerald-600 shrink-0">
+                <span className="text-[9.5px] text-lab-muted shrink-0">
                   {stepIdx + 1}/{detectedVars.length}
                 </span>
               </div>
@@ -340,7 +340,7 @@ export const SolveCalcBar: React.FC<SolveCalcBarProps> = ({
                     setStepIdx((i) => Math.max(0, i - 1));
                   }}
                   title="Previous variable"
-                  className="p-1.5 rounded bg-emerald-950/70 hover:bg-emerald-900/60 text-emerald-300 border border-emerald-800/60 cursor-pointer"
+                  className="p-1.5 rounded bg-lab-deep/70 hover:bg-lab-bar/60 text-lab-soft border border-lab-border/60 cursor-pointer"
                 >
                   <ArrowLeft className="w-3.5 h-3.5" />
                 </button>
@@ -349,7 +349,7 @@ export const SolveCalcBar: React.FC<SolveCalcBarProps> = ({
               <button
                 type="button"
                 onClick={handleCalcStepSubmit}
-                className="px-2.5 py-1.5 rounded bg-emerald-600 hover:bg-emerald-500 text-white font-bold cursor-pointer flex items-center gap-1 shrink-0"
+                className="px-2.5 py-1.5 rounded bg-lab-action hover:bg-lab-action-hover text-lab-light font-bold cursor-pointer flex items-center gap-1 shrink-0"
               >
                 {stepIdx < detectedVars.length - 1 ? (
                   <>
@@ -363,9 +363,9 @@ export const SolveCalcBar: React.FC<SolveCalcBarProps> = ({
               </button>
             </div>
           ) : (
-            <div className="flex items-center justify-between gap-2 bg-emerald-950/35 px-2 py-1.5 rounded border border-emerald-700/50">
-              <span className="text-[10.5px] text-emerald-300 flex items-center gap-1">
-                <Check className="w-3.5 h-3.5 text-emerald-400" />
+            <div className="flex items-center justify-between gap-2 bg-lab-deep/35 px-2 py-1.5 rounded border border-lab-border/50">
+              <span className="text-[10.5px] text-lab-soft flex items-center gap-1">
+                <Check className="w-3.5 h-3.5 text-lab-ink" />
                 Evaluated — formula preserved
               </span>
               <button
@@ -375,21 +375,21 @@ export const SolveCalcBar: React.FC<SolveCalcBarProps> = ({
                   setStepIdx(0);
                   setPromptError(null);
                 }}
-                className="px-2 py-0.5 rounded bg-emerald-800/60 hover:bg-emerald-700/60 text-emerald-100 text-[10px] font-bold cursor-pointer flex items-center gap-1"
+                className="px-2 py-0.5 rounded bg-lab-frame/60 hover:bg-lab-action/60 text-lab-light text-[10px] font-bold cursor-pointer flex items-center gap-1"
               >
                 <RotateCcw className="w-3 h-3" /> Re-run
               </button>
             </div>
           )}
 
-          {promptError && <div className="text-rose-400 text-[10px]">{promptError}</div>}
+          {promptError && <div className="text-lab-alpha text-[10px]">{promptError}</div>}
         </div>
       ) : (
         /* ========================= SEQUENTIAL SOLVE ========================= */
         <div className="space-y-2">
           {/* Pick variable to solve for */}
           <div className="flex flex-wrap items-center gap-1">
-            <span className="text-[9.5px] text-amber-400/90 mr-0.5">Solve for:</span>
+            <span className="text-[9.5px] text-lab-accent mr-0.5">Solve for:</span>
             {detectedVars.map((v, idx) => {
               const isTarget = solveTarget === v;
               const isStep = idx === stepIdx;
@@ -405,10 +405,10 @@ export const SolveCalcBar: React.FC<SolveCalcBarProps> = ({
                   }}
                   className={`px-2 py-0.5 rounded text-[10px] border cursor-pointer font-bold transition-colors ${
                     isTarget
-                      ? 'bg-amber-500/30 border-amber-400 text-amber-100'
+                      ? 'bg-lab-accent/30 border-lab-accent text-lab-light'
                       : isStep
-                        ? 'bg-emerald-900/50 border-emerald-500/60 text-emerald-100'
-                        : 'bg-[#07100c] border-emerald-900/60 text-emerald-400 hover:border-emerald-700'
+                        ? 'bg-lab-bar/50 border-lab-ink/60 text-lab-light'
+                        : 'bg-lab-deep border-lab-deep/60 text-lab-ink hover:border-lab-border'
                   }`}
                 >
                   {v}
@@ -420,8 +420,8 @@ export const SolveCalcBar: React.FC<SolveCalcBarProps> = ({
 
           {/* Sequential prompt for initial guess (target) & other variables */}
           <div className="flex items-center gap-1.5">
-            <div className="flex-1 flex items-center gap-1.5 bg-[#07100c] px-2 py-1 rounded border border-amber-600/55">
-              <span className="text-amber-300 font-bold shrink-0">
+            <div className="flex-1 flex items-center gap-1.5 bg-lab-deep px-2 py-1 rounded border border-lab-border/55">
+              <span className="text-lab-soft font-bold shrink-0">
                 {currentVar === solveTarget ? `${currentVar}₀ (guess) =` : `${currentVar} =`}
               </span>
               <input
@@ -435,9 +435,9 @@ export const SolveCalcBar: React.FC<SolveCalcBarProps> = ({
                     handleSolveStepSubmit();
                   }
                 }}
-                className="flex-1 min-w-0 bg-transparent text-emerald-100 outline-none text-xs"
+                className="flex-1 min-w-0 bg-transparent text-lab-light outline-none text-xs"
               />
-              <span className="text-[9.5px] text-emerald-600 shrink-0">
+              <span className="text-[9.5px] text-lab-muted shrink-0">
                 {stepIdx + 1}/{detectedVars.length}
               </span>
             </div>
@@ -450,7 +450,7 @@ export const SolveCalcBar: React.FC<SolveCalcBarProps> = ({
                   setStepIdx((i) => Math.max(0, i - 1));
                 }}
                 title="Previous variable"
-                className="p-1.5 rounded bg-emerald-950/70 hover:bg-emerald-900/60 text-emerald-300 border border-emerald-800/60 cursor-pointer"
+                className="p-1.5 rounded bg-lab-deep/70 hover:bg-lab-bar/60 text-lab-soft border border-lab-border/60 cursor-pointer"
               >
                 <ArrowLeft className="w-3.5 h-3.5" />
               </button>
@@ -459,7 +459,7 @@ export const SolveCalcBar: React.FC<SolveCalcBarProps> = ({
             <button
               type="button"
               onClick={handleSolveStepSubmit}
-              className="px-2.5 py-1.5 rounded bg-amber-500 hover:bg-amber-400 text-slate-950 font-bold cursor-pointer flex items-center gap-1 shrink-0"
+              className="px-2.5 py-1.5 rounded bg-lab-accent hover:bg-lab-accent text-lab-dark-text font-bold cursor-pointer flex items-center gap-1 shrink-0"
             >
               {stepIdx < detectedVars.length - 1 ? (
                 <>
@@ -481,8 +481,8 @@ export const SolveCalcBar: React.FC<SolveCalcBarProps> = ({
                   onClick={() => setStepIdx(idx)}
                   className={`px-1.5 py-0.5 rounded border cursor-pointer ${
                     idx === stepIdx
-                      ? 'border-amber-500/60 text-amber-200 bg-amber-950/30'
-                      : 'border-emerald-900/50 text-emerald-500 bg-[#07100c]'
+                      ? 'border-lab-accent/60 text-lab-soft bg-lab-deep/30'
+                      : 'border-lab-deep/50 text-lab-ink bg-lab-deep'
                   }`}
                 >
                   {v === solveTarget ? `${v}₀` : v}={getDraft(v)}
@@ -491,29 +491,29 @@ export const SolveCalcBar: React.FC<SolveCalcBarProps> = ({
               <button
                 type="button"
                 onClick={() => handleRunSolve()}
-                className="ml-auto px-1.5 py-0.5 rounded bg-amber-500/20 hover:bg-amber-500/35 text-amber-200 border border-amber-500/40 font-bold cursor-pointer"
+                className="ml-auto px-1.5 py-0.5 rounded bg-lab-accent/20 hover:bg-lab-accent/35 text-lab-soft border border-lab-accent/40 font-bold cursor-pointer"
               >
                 Run Now
               </button>
             </div>
           )}
 
-          {promptError && <div className="text-rose-400 text-[10.5px]">{promptError}</div>}
+          {promptError && <div className="text-lab-alpha text-[10.5px]">{promptError}</div>}
 
           {/* Solution + Residual (fx-991EX style: x = ..., L - R = ...) */}
           {solveResult && (
-            <div className="p-2 rounded bg-[#07100c] border border-amber-500/50 grid grid-cols-[1fr_auto] gap-x-3 gap-y-0.5 items-baseline">
-              <div className="text-emerald-100 font-bold text-xs">
-                <span className="text-amber-300 mr-1.5">{solveResult.variable} =</span>
+            <div className="p-2 rounded bg-lab-deep border border-lab-accent/50 grid grid-cols-[1fr_auto] gap-x-3 gap-y-0.5 items-baseline">
+              <div className="text-lab-light font-bold text-xs">
+                <span className="text-lab-soft mr-1.5">{solveResult.variable} =</span>
                 {solveResult.value}
               </div>
-              <span className="text-[9.5px] text-emerald-600">{solveResult.iterations} iter</span>
-              <div className="col-span-2 text-[10.5px] text-emerald-300/90 flex items-center justify-between pt-0.5 border-t border-emerald-900/40">
+              <span className="text-[9.5px] text-lab-muted">{solveResult.iterations} iter</span>
+              <div className="col-span-2 text-[10.5px] text-lab-soft flex items-center justify-between pt-0.5 border-t border-lab-deep/40">
                 <span>
-                  <span className="text-emerald-500 mr-1">L − R =</span>
+                  <span className="text-lab-ink mr-1">L − R =</span>
                   {solveResult.residual}
                 </span>
-                <span className="text-[9px] text-emerald-600">Saved to {solveResult.variable}</span>
+                <span className="text-[9px] text-lab-muted">Saved to {solveResult.variable}</span>
               </div>
             </div>
           )}

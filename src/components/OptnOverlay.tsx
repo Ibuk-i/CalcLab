@@ -192,9 +192,9 @@ export const OptnOverlay: React.FC<OptnOverlayProps> = ({
   }, [isMatrix, isVector, isComplex, isBaseN, onMatrixOptn, onVectorOptn, onBaseNOptn, onInsert, onClose]);
 
   return (
-    <div className="absolute inset-0 z-30 bg-[#08100d]/95 backdrop-blur-sm p-3 flex flex-col rounded-xl border border-emerald-700/40 overflow-y-auto">
+    <div className="absolute inset-0 z-30 bg-lab-deep/95 backdrop-blur-sm p-3 flex flex-col rounded-xl border border-lab-border/40 overflow-y-auto">
       <div className="flex items-center justify-between mb-2">
-        <span className="text-xs font-mono font-bold tracking-wider uppercase text-teal-300">
+        <span className="text-xs font-mono font-bold tracking-wider uppercase text-lab-soft">
           OPTN —{' '}
           {isMatrix
             ? mode === 'COMPLEX_MATRIX'
@@ -213,7 +213,7 @@ export const OptnOverlay: React.FC<OptnOverlayProps> = ({
         <button
           type="button"
           onClick={onClose}
-          className="p-1 rounded-md text-emerald-400 hover:bg-emerald-900/50 cursor-pointer"
+          className="p-1 rounded-md text-lab-ink hover:bg-lab-bar/50 cursor-pointer"
         >
           <X className="w-4 h-4" />
         </button>
@@ -233,20 +233,20 @@ export const OptnOverlay: React.FC<OptnOverlayProps> = ({
                 title={item.note}
                 className={`flex items-center gap-1.5 px-2 py-1.5 rounded border text-left cursor-pointer active:scale-95 transition-colors ${
                   item.num === '11'
-                    ? 'col-span-2 bg-violet-950/35 hover:bg-violet-900/45 border-violet-600/50 text-violet-100'
+                    ? 'col-span-2 bg-lab-deep/35 hover:bg-lab-bar/45 border-lab-border/50 text-lab-light'
                     : item.num === '1' || item.num === '2'
-                      ? 'bg-emerald-950/60 hover:bg-emerald-900/55 border-emerald-600/50 text-emerald-100'
-                      : 'bg-[#0f1c17] hover:bg-emerald-800/45 border-emerald-800/55 text-emerald-100'
+                      ? 'bg-lab-deep/60 hover:bg-lab-bar/55 border-lab-border/50 text-lab-light'
+                      : 'bg-lab-bar hover:bg-lab-frame/45 border-lab-border/55 text-lab-light'
                 }`}
               >
-                <span className="text-[10px] font-bold text-emerald-400 shrink-0 w-4">
+                <span className="text-[10px] font-bold text-lab-ink shrink-0 w-4">
                   {item.num}:
                 </span>
                 <span className="text-[10.5px] font-semibold truncate">{item.label}</span>
               </button>
             ))}
           </div>
-          <div className="pt-1 text-[9.5px] font-mono text-emerald-600">
+          <div className="pt-1 text-[9.5px] font-mono text-lab-muted">
             Keys 1–9 work directly · SHIFT+( for Abs( · AC switches to Calc
           </div>
         </div>
@@ -264,25 +264,25 @@ export const OptnOverlay: React.FC<OptnOverlayProps> = ({
                 title={item.note}
                 className={`flex items-center gap-1.5 px-2 py-1.5 rounded border text-left cursor-pointer active:scale-95 transition-colors ${
                   item.num === '1' || item.num === '2'
-                    ? 'bg-emerald-950/60 hover:bg-emerald-900/55 border-emerald-600/50 text-emerald-100'
-                    : 'bg-[#0f1c17] hover:bg-emerald-800/45 border-emerald-800/55 text-emerald-100'
+                    ? 'bg-lab-deep/60 hover:bg-lab-bar/55 border-lab-border/50 text-lab-light'
+                    : 'bg-lab-bar hover:bg-lab-frame/45 border-lab-border/55 text-lab-light'
                 }`}
               >
-                <span className="text-[10px] font-bold text-emerald-400 shrink-0 w-4">
+                <span className="text-[10px] font-bold text-lab-ink shrink-0 w-4">
                   {item.num}:
                 </span>
                 <span className="text-[10.5px] font-semibold truncate">{item.label}</span>
               </button>
             ))}
           </div>
-          <div className="pt-1 text-[9.5px] font-mono text-emerald-600">
+          <div className="pt-1 text-[9.5px] font-mono text-lab-muted">
             Keys 1–9 work directly · × for cross product · SHIFT+( for Abs(
           </div>
         </div>
       ) : isBaseN ? (
         <div className="space-y-2 font-mono">
           <div>
-            <div className="text-[10px] uppercase tracking-wider text-emerald-500 mb-1">
+            <div className="text-[10px] uppercase tracking-wider text-lab-ink mb-1">
               Bitwise Logic (32-bit Two&apos;s Complement)
             </div>
             <div className="grid grid-cols-2 gap-1.5">
@@ -295,9 +295,9 @@ export const OptnOverlay: React.FC<OptnOverlayProps> = ({
                     onClose();
                   }}
                   title={item.note}
-                  className="flex items-center gap-1.5 px-2 py-1.5 rounded bg-[#0f1c17] hover:bg-emerald-800/45 border border-emerald-700/55 text-emerald-100 text-left cursor-pointer active:scale-95"
+                  className="flex items-center gap-1.5 px-2 py-1.5 rounded bg-lab-bar hover:bg-lab-frame/45 border border-lab-border/55 text-lab-light text-left cursor-pointer active:scale-95"
                 >
-                  <span className="text-[10px] font-bold text-emerald-400 shrink-0 w-4">
+                  <span className="text-[10px] font-bold text-lab-ink shrink-0 w-4">
                     {item.num}:
                   </span>
                   <span className="text-[10.5px] font-semibold truncate">{item.label}</span>
@@ -307,7 +307,7 @@ export const OptnOverlay: React.FC<OptnOverlayProps> = ({
           </div>
 
           <div>
-            <div className="text-[10px] uppercase tracking-wider text-amber-400/90 mb-1">
+            <div className="text-[10px] uppercase tracking-wider text-lab-accent mb-1">
               Mixed-Base Input Prefixes
             </div>
             <div className="grid grid-cols-2 gap-1.5">
@@ -320,9 +320,9 @@ export const OptnOverlay: React.FC<OptnOverlayProps> = ({
                     onClose();
                   }}
                   title={item.note}
-                  className="flex items-center gap-1.5 px-2 py-1.5 rounded bg-amber-950/25 hover:bg-amber-900/40 border border-amber-700/50 text-amber-100 text-left cursor-pointer active:scale-95"
+                  className="flex items-center gap-1.5 px-2 py-1.5 rounded bg-lab-deep/25 hover:bg-lab-bar/40 border border-lab-border/50 text-lab-light text-left cursor-pointer active:scale-95"
                 >
-                  <span className="text-[10px] font-bold text-amber-400 shrink-0 w-4">
+                  <span className="text-[10px] font-bold text-lab-accent shrink-0 w-4">
                     {item.num}:
                   </span>
                   <span className="text-[10.5px] font-semibold truncate">{item.label}</span>
@@ -331,7 +331,7 @@ export const OptnOverlay: React.FC<OptnOverlayProps> = ({
             </div>
           </div>
 
-          <div className="text-[9.5px] text-emerald-600">
+          <div className="text-[9.5px] text-lab-muted">
             Keys 0–9 insert directly · x²=DEC · xⁿ=HEX · log=BIN · ln=OCT
           </div>
         </div>
@@ -349,13 +349,13 @@ export const OptnOverlay: React.FC<OptnOverlayProps> = ({
                 title={item.note}
                 className={`flex items-center gap-1.5 px-2 py-2 rounded border text-left cursor-pointer active:scale-95 transition-colors ${
                   item.kind === 'format'
-                    ? 'bg-violet-950/35 hover:bg-violet-900/45 border-violet-600/50 text-violet-100'
-                    : 'bg-[#0f1c17] hover:bg-emerald-800/45 border-emerald-700/55 text-emerald-100'
+                    ? 'bg-lab-deep/35 hover:bg-lab-bar/45 border-lab-border/50 text-lab-light'
+                    : 'bg-lab-bar hover:bg-lab-frame/45 border-lab-border/55 text-lab-light'
                 }`}
               >
                 <span
                   className={`text-[10px] font-bold shrink-0 w-4 ${
-                    item.kind === 'format' ? 'text-violet-400' : 'text-emerald-400'
+                    item.kind === 'format' ? 'text-lab-imag' : 'text-lab-ink'
                   }`}
                 >
                   {item.num}:
@@ -375,21 +375,21 @@ export const OptnOverlay: React.FC<OptnOverlayProps> = ({
                   onClose();
                 }}
                 title={item.note}
-                className="px-1.5 py-1.5 rounded bg-[#0c1612] hover:bg-emerald-800/40 border border-emerald-900/60 text-teal-200 text-[10px] cursor-pointer active:scale-95"
+                className="px-1.5 py-1.5 rounded bg-lab-bar hover:bg-lab-frame/40 border border-lab-deep/60 text-lab-soft text-[10px] cursor-pointer active:scale-95"
               >
                 {item.label}
               </button>
             ))}
           </div>
 
-          <div className="text-[9.5px] text-emerald-600">
+          <div className="text-[9.5px] text-lab-muted">
             Keys 1–6 insert directly · Rect & Polar always shown side-by-side
           </div>
         </div>
       ) : hint ? (
-        <div className="space-y-2 text-xs font-mono text-emerald-100/90">
-          <div className="text-[11px] font-bold text-emerald-400">{hint.heading}</div>
-          <ul className="space-y-1.5 list-disc list-inside text-[11px] text-emerald-200/85">
+        <div className="space-y-2 text-xs font-mono text-lab-light">
+          <div className="text-[11px] font-bold text-lab-ink">{hint.heading}</div>
+          <ul className="space-y-1.5 list-disc list-inside text-[11px] text-lab-soft">
             {hint.tips.map((t, i) => (
               <li key={i}>{t}</li>
             ))}
@@ -397,7 +397,7 @@ export const OptnOverlay: React.FC<OptnOverlayProps> = ({
           <button
             type="button"
             onClick={onOpenUnitBar}
-            className="mt-2 w-full flex items-center justify-center gap-1.5 py-1.5 rounded bg-teal-900/40 hover:bg-teal-800/50 border border-teal-600/50 text-teal-200 text-[11px] cursor-pointer"
+            className="mt-2 w-full flex items-center justify-center gap-1.5 py-1.5 rounded bg-lab-bar/40 hover:bg-lab-frame/50 border border-lab-border/50 text-lab-soft text-[11px] cursor-pointer"
           >
             <span>Open Quick Unit Chip Bar</span>
             <ArrowRight className="w-3.5 h-3.5" />
@@ -407,7 +407,7 @@ export const OptnOverlay: React.FC<OptnOverlayProps> = ({
         <div className="space-y-2.5">
           {sections.map((sec) => (
             <div key={sec.title}>
-              <div className="text-[10px] font-mono uppercase tracking-wider text-emerald-500 mb-1">
+              <div className="text-[10px] font-mono uppercase tracking-wider text-lab-ink mb-1">
                 {sec.title}
               </div>
               <div className="grid grid-cols-4 gap-1.5">
@@ -420,7 +420,7 @@ export const OptnOverlay: React.FC<OptnOverlayProps> = ({
                       onClose();
                     }}
                     title={item.note}
-                    className="px-1.5 py-1.5 rounded bg-[#0f1c17] hover:bg-emerald-800/40 border border-emerald-800/50 text-emerald-100 text-[10px] font-mono cursor-pointer active:scale-95 truncate"
+                    className="px-1.5 py-1.5 rounded bg-lab-bar hover:bg-lab-frame/40 border border-lab-border/50 text-lab-light text-[10px] font-mono cursor-pointer active:scale-95 truncate"
                   >
                     {item.label}
                   </button>
@@ -432,7 +432,7 @@ export const OptnOverlay: React.FC<OptnOverlayProps> = ({
           <button
             type="button"
             onClick={onOpenUnitBar}
-            className="w-full flex items-center justify-center gap-1.5 py-1.5 rounded bg-teal-900/35 hover:bg-teal-800/50 border border-teal-600/45 text-teal-200 text-[11px] font-mono cursor-pointer"
+            className="w-full flex items-center justify-center gap-1.5 py-1.5 rounded bg-lab-bar/35 hover:bg-lab-frame/50 border border-lab-border/45 text-lab-soft text-[11px] font-mono cursor-pointer"
           >
             <span>Quick Unit Chip Bar (SHIFT + OPTN)</span>
             <ArrowRight className="w-3.5 h-3.5" />

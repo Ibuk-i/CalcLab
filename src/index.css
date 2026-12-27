@@ -1,31 +1,573 @@
 @import "tailwindcss";
 @import "katex/dist/katex.min.css";
 
+/* CalcLab precision-lab palette — all color values live here as variables. */
+:root {
+  color-scheme: light;
+  /* Core palette */
+  --cl-body: #C9D1D3;
+  --cl-screen: #0F2A33;
+  --cl-screen-text: #8EF0E0;
+  --cl-key-number-bg: #F4F6F5;
+  --cl-key-number-text: #16252B;
+  --cl-key-function-bg: #34434A;
+  --cl-key-function-text: #F4F6F5;
+  --cl-key-equals-bg: #FF7A1A;
+  --cl-key-equals-text: #16252B;
+  --cl-shift-on-dark: #FFC857;
+  --cl-shift-on-light: #7A5200;
+  --cl-alpha-on-dark: #FF8FA0;
+  --cl-alpha-on-light: #A3152F;
+
+  /* Extra AA-compliant secondary-label tokens (DEC/HEX/BIN/OCT, i, M)
+     Dark-key contrast: 6.31:1 / 6.00:1 / 5.30:1 on #34434A
+     Light-key contrast: 6.41:1 / 7.77:1 / 7.15:1 on #F4F6F5 */
+  --cl-base-n-on-dark: #8FD3FF;
+  --cl-base-n-on-light: #0B5F8A;
+  --cl-imag-on-dark: #DAB8FF;
+  --cl-imag-on-light: #6D28A4;
+  --cl-memory-on-dark: #FF9FB2;
+  --cl-memory-on-light: #A3152F;
+
+  /* Derived surfaces and edges (same palette family, centralized here) */
+  --cl-body-text: #16252B;
+  --cl-panel-bg: #B8C2C4;
+  --cl-panel-border: #8B9A9E;
+  --cl-shell-shadow: rgba(22, 37, 43, 0.22);
+  --cl-screen-deep: #0B2028;
+  --cl-screen-frame: #16252B;
+  --cl-screen-border: #2E555F;
+  --cl-screen-bar: #143640;
+  --cl-screen-grid: rgba(142, 240, 224, 0.12);
+  --cl-screen-muted: #A7BEC2;
+  --cl-screen-soft: #C8DADC;
+  --cl-action-bg: #1E4A50;
+  --cl-action-hover: #2A6167;
+  --cl-active-glow: rgba(142, 240, 224, 0.22);
+
+  --cl-key-edge: 4px;
+  --cl-key-press-depth: 3px;
+  --cl-key-border: rgba(22, 37, 43, 0.28);
+  --cl-key-number-edge: #B2BDBF;
+  --cl-key-number-hover: #E8EEED;
+  --cl-key-function-edge: #202C31;
+  --cl-key-function-hover: #41535B;
+  --cl-key-function-alt-bg: #2A363C;
+  --cl-key-function-alt-edge: #182126;
+  --cl-key-function-ac-bg: #42545C;
+  --cl-key-function-ac-edge: #243138;
+  --cl-key-equals-edge: #C65B0B;
+  --cl-key-equals-hover: #FF8C36;
+  --cl-focus-ring: #0B5F8A;
+  --cl-focus-ring-dark: #FFC857;
+  --cl-dpad-well-bg: #253238;
+  --cl-dpad-well-border: #1B262B;
+  --cl-dpad-ok-bg: #263F45;
+  --cl-dpad-ok-border: #3C666D;
+  --cl-active-glow-shift: rgba(255, 200, 87, 0.35);
+  --cl-active-glow-alpha: rgba(255, 143, 160, 0.35);
+
+  /* Brand header + dimmed main key labels (>=3:1 on their key surfaces) */
+  --cl-brand-sub-color: var(--cl-key-function-bg);
+  --cl-brand-meta-color: var(--cl-key-function-edge);
+  --cl-main-dim-on-light: #5B6E75;
+  --cl-main-dim-on-dark: #A7BEC2;
+  --cl-main-dim-on-equals: #3A2A1A;
+}
+
+/* Dark mode: instrument body/shell and key surfaces darken; LCD stays the
+   same precision screen and all AA contrast ratios are preserved. */
+:root[data-theme='dark'] {
+  color-scheme: dark;
+  --cl-body: #14232A;
+  --cl-body-text: #F4F6F5;
+  --cl-panel-bg: #1C2C33;
+  --cl-panel-border: #34434A;
+  --cl-shell-shadow: rgba(0, 0, 0, 0.45);
+  --cl-brand-sub-color: var(--cl-screen-text);
+  --cl-brand-meta-color: var(--cl-screen-muted);
+
+  --cl-key-number-bg: #E2E8E8;
+  --cl-key-number-edge: #A5B3B5;
+  --cl-key-number-hover: #EEF3F2;
+  --cl-key-function-bg: #27363D;
+  --cl-key-function-edge: #17242A;
+  --cl-key-function-hover: #35474F;
+  --cl-key-function-alt-bg: #1E2B31;
+  --cl-key-function-alt-edge: #111C21;
+  --cl-key-function-ac-bg: #35474F;
+  --cl-key-function-ac-edge: #1E2B31;
+  --cl-key-border: rgba(244, 246, 245, 0.16);
+
+  --cl-dpad-well-bg: #1A282E;
+  --cl-dpad-well-border: #0F1C22;
+  --cl-dpad-ok-bg: #233B41;
+  --cl-dpad-ok-border: #386068;
+}
+
+/* Semantic Tailwind tokens — components use only these lab-* names,
+   each backed by a palette variable above (no hardcoded colors in components). */
+@theme {
+  --color-lab-body: var(--cl-body);
+  --color-lab-screen: var(--cl-screen);
+  --color-lab-deep: var(--cl-screen-deep);
+  --color-lab-bar: var(--cl-screen-bar);
+  --color-lab-frame: var(--cl-screen-frame);
+  --color-lab-border: var(--cl-screen-border);
+  --color-lab-muted: var(--cl-screen-muted);
+  --color-lab-soft: var(--cl-screen-soft);
+  --color-lab-ink: var(--cl-screen-text);
+  --color-lab-action: var(--cl-action-bg);
+  --color-lab-action-hover: var(--cl-action-hover);
+  --color-lab-accent: var(--cl-shift-on-dark);
+  --color-lab-alpha: var(--cl-alpha-on-dark);
+  --color-lab-base: var(--cl-base-n-on-dark);
+  --color-lab-imag: var(--cl-imag-on-dark);
+  --color-lab-memory: var(--cl-memory-on-dark);
+  --color-lab-light: var(--cl-key-number-bg);
+  --color-lab-dark: var(--cl-key-function-bg);
+  --color-lab-dark-text: var(--cl-key-number-text);
+  --color-lab-orange: var(--cl-key-equals-bg);
+}
+
 @layer base {
   html,
   body,
   #root {
-    height: 100%;
+    min-height: 100%;
     margin: 0;
-    background-color: #090b0f;
-    color: #e2e8f0;
+    overflow-x: hidden;
+    background-color: var(--cl-body);
+    color: var(--cl-body-text);
     font-family: system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
     -webkit-tap-highlight-color: transparent;
     touch-action: manipulation;
     padding-top: env(safe-area-inset-top);
     padding-bottom: env(safe-area-inset-bottom);
   }
+
+  :focus-visible {
+    outline: 3px solid var(--cl-focus-ring);
+    outline-offset: 2px;
+  }
 }
 
+/* Physical key: 4px bottom edge that sinks 3px on press in ~60ms. */
 .calc-key {
   touch-action: manipulation;
   user-select: none;
   -webkit-user-select: none;
+  cursor: pointer;
+  border: 1px solid var(--cl-key-border);
+  box-shadow: 0 var(--cl-key-edge) 0 0 var(--key-edge, var(--cl-key-function-edge));
+  transform: translateY(0);
+  transition: transform 60ms ease, box-shadow 60ms ease, background-color 60ms ease;
+}
+
+.calc-key:active,
+.calc-key.is-pressed {
+  transform: translateY(var(--cl-key-press-depth));
+  box-shadow: 0 calc(var(--cl-key-edge) - var(--cl-key-press-depth)) 0 0
+    var(--key-edge, var(--cl-key-function-edge));
+}
+
+.calc-key:focus-visible {
+  outline: 3px solid var(--key-focus, var(--cl-focus-ring));
+  outline-offset: 2px;
+}
+
+.calc-key--number {
+  background: var(--cl-key-number-bg);
+  color: var(--cl-key-number-text);
+  --key-edge: var(--cl-key-number-edge);
+  --key-focus: var(--cl-focus-ring);
+}
+.calc-key--number:hover {
+  background: var(--cl-key-number-hover);
+}
+
+.calc-key--function {
+  background: var(--cl-key-function-bg);
+  color: var(--cl-key-function-text);
+  --key-edge: var(--cl-key-function-edge);
+  --key-focus: var(--cl-focus-ring-dark);
+}
+.calc-key--function:hover {
+  background: var(--cl-key-function-hover);
+}
+
+.calc-key--del {
+  background: var(--cl-key-function-alt-bg);
+  --key-edge: var(--cl-key-function-alt-edge);
+  border-left: 3px solid var(--cl-screen-border);
+}
+.calc-key--del:hover {
+  background: var(--cl-key-function-bg);
+}
+
+.calc-key--ac {
+  background: var(--cl-key-function-ac-bg);
+  --key-edge: var(--cl-key-function-ac-edge);
+}
+.calc-key--ac:hover {
+  background: var(--cl-key-function-hover);
+}
+
+.calc-key--equals {
+  background: var(--cl-key-equals-bg);
+  color: var(--cl-key-equals-text);
+  --key-edge: var(--cl-key-equals-edge);
+  --key-focus: var(--cl-focus-ring);
+}
+.calc-key--equals:hover {
+  background: var(--cl-key-equals-hover);
+}
+
+/* Secondary labels on keys */
+.cl-shift-label {
+  color: var(--cl-shift-on-dark);
+}
+.calc-key--number .cl-shift-label,
+.calc-key--equals .cl-shift-label {
+  color: var(--cl-shift-on-light);
+}
+.calc-key--equals .cl-shift-label {
+  color: var(--cl-key-equals-text);
+}
+
+.cl-alpha-label {
+  color: var(--cl-alpha-on-dark);
+}
+.calc-key--number .cl-alpha-label {
+  color: var(--cl-alpha-on-light);
+}
+.cl-alpha-label--blue {
+  color: var(--cl-base-n-on-dark);
+}
+.calc-key--number .cl-alpha-label--blue {
+  color: var(--cl-base-n-on-light);
+}
+.cl-alpha-label--purple {
+  color: var(--cl-imag-on-dark);
+}
+.calc-key--number .cl-alpha-label--purple {
+  color: var(--cl-imag-on-light);
+}
+.cl-alpha-label--memory {
+  color: var(--cl-memory-on-dark);
+}
+.calc-key--number .cl-alpha-label--memory {
+  color: var(--cl-memory-on-light);
+}
+
+/* Key sizing: function keys above the pad are lower-profile; numpad retains its sizes. */
+.cl-fn-key {
+  min-height: 34px;
+  padding: 2px 3px 3px;
+  border-radius: 8px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+}
+.cl-fn-key--utility {
+  border-top-color: var(--cl-screen-border);
+}
+.cl-key-secondaries {
+  width: 100%;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 2px;
+  padding: 0 2px;
+  margin-bottom: 2px;
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  font-size: 10px;
+  line-height: 1;
+}
+.cl-fn-key__main {
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: -0.015em;
+  line-height: 1;
+}
+
+.cl-toggle-key {
+  height: 32px;
+  border-radius: 8px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+}
+.cl-toggle-key--shift {
+  color: var(--cl-shift-on-dark);
+}
+.cl-toggle-key--alpha {
+  color: var(--cl-alpha-on-dark);
+}
+.cl-toggle-key--shift-on {
+  color: var(--cl-shift-on-dark);
+  border-color: var(--cl-shift-on-dark);
+  box-shadow: 0 var(--cl-key-edge) 0 0 var(--key-edge),
+    0 0 8px 0 var(--cl-active-glow-shift);
+}
+.cl-toggle-key--alpha-on {
+  color: var(--cl-alpha-on-dark);
+  border-color: var(--cl-alpha-on-dark);
+  box-shadow: 0 var(--cl-key-edge) 0 0 var(--key-edge),
+    0 0 8px 0 var(--cl-active-glow-alpha);
+}
+.cl-toggle-key--shift-on:active,
+.cl-toggle-key--shift-on.is-pressed,
+.cl-toggle-key--alpha-on:active,
+.cl-toggle-key--alpha-on.is-pressed {
+  box-shadow: 0 calc(var(--cl-key-edge) - var(--cl-key-press-depth)) 0 0 var(--key-edge);
+}
+.cl-toggle-key__sup {
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  font-size: 9px;
+  line-height: 1;
+  margin-bottom: 2px;
+  color: var(--cl-shift-on-dark);
+}
+.cl-toggle-key__main {
+  font-size: 10px;
+  font-weight: 700;
+  line-height: 1;
+}
+
+.cl-dpad-well {
+  width: 100%;
+  max-width: 120px;
+  height: 70px;
+  padding: 4px;
+  border-radius: 16px;
+  background: var(--cl-dpad-well-bg);
+  border: 1px solid var(--cl-dpad-well-border);
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  grid-template-rows: repeat(3, 1fr);
+  gap: 2px;
+}
+.cl-dpad-key {
+  border-radius: 6px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+.cl-dpad-ok {
+  border-radius: 9999px;
+  background: var(--cl-dpad-ok-bg);
+  color: var(--cl-screen-text);
+  font-size: 9px;
+  font-weight: 700;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+.cl-dpad-ok:hover {
+  background: var(--cl-key-function-hover);
+}
+
+.cl-num-key {
+  height: 48px;
+  border-radius: 8px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+}
+.cl-num-key__secondary {
+  width: 100%;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 2px;
+  padding: 0 5px;
+  margin-bottom: 2px;
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  font-size: 9.5px;
+  line-height: 1;
+}
+.cl-num-key__main {
+  line-height: 1;
+}
+.cl-num-key__main--digit {
+  font-size: 16px;
+  font-weight: 600;
+}
+.cl-num-key__main--dot {
+  font-size: 18px;
+  font-weight: 700;
+}
+.cl-num-key__main--small {
+  font-size: 12px;
+  font-weight: 700;
+}
+.cl-num-key__main--operator {
+  font-size: 18px;
+  font-weight: 500;
+}
+.cl-num-key__main--equals {
+  font-size: 18px;
+  font-weight: 700;
+}
+.cl-num-key__main--ans {
+  color: var(--cl-screen-text);
+}
+
+/* App shell / brand header */
+.cl-app-shell {
+  background: var(--cl-panel-bg);
+  border-color: var(--cl-panel-border);
+  color: var(--cl-body-text);
+  box-shadow: 0 20px 50px 0 var(--cl-shell-shadow);
+}
+.cl-brand-name {
+  color: var(--cl-body-text);
+}
+.cl-brand-sub {
+  color: var(--cl-brand-sub-color);
+}
+.cl-brand-meta {
+  color: var(--cl-brand-meta-color);
+}
+.cl-theme-toggle {
+  color: var(--cl-brand-sub-color);
+  border: 1px solid var(--cl-panel-border);
+  border-radius: 6px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 24px;
+  height: 24px;
+  cursor: pointer;
+  background: transparent;
+}
+.cl-theme-toggle:hover {
+  background: var(--cl-panel-border);
+}
+
+/* SHIFT / ALPHA modifier states: active secondary labels grow while main
+   labels dim but stay >=3:1 contrast; everything returns to normal when off. */
+.cl-keypad--shift .cl-shift-label,
+.cl-keypad--shift .cl-toggle-key__sup,
+.cl-keypad--alpha .cl-alpha-label,
+.cl-keypad--shift .cl-toggle-key--shift-on,
+.cl-keypad--alpha .cl-toggle-key--alpha-on {
+  font-size: 12px;
+  font-weight: 700;
+  letter-spacing: -0.015em;
+}
+.cl-keypad--shift .cl-key-secondaries > .cl-alpha-label,
+.cl-keypad--shift .cl-num-key__secondary > .cl-alpha-label,
+.cl-keypad--alpha .cl-key-secondaries > .cl-shift-label,
+.cl-keypad--alpha .cl-num-key__secondary > .cl-shift-label,
+.cl-keypad--alpha .cl-toggle-key__sup {
+  display: none;
+}
+.cl-keypad--shift .cl-fn-key__main,
+.cl-keypad--shift .calc-key--function .cl-num-key__main,
+.cl-keypad--shift .cl-toggle-key__main,
+.cl-keypad--alpha .cl-fn-key__main,
+.cl-keypad--alpha .calc-key--function .cl-num-key__main,
+.cl-keypad--alpha .cl-toggle-key__main {
+  color: var(--cl-main-dim-on-dark);
+}
+.cl-keypad--shift .calc-key--number .cl-num-key__main,
+.cl-keypad--alpha .calc-key--number .cl-num-key__main {
+  color: var(--cl-main-dim-on-light);
+}
+.cl-keypad--shift .calc-key--equals .cl-num-key__main,
+.cl-keypad--alpha .calc-key--equals .cl-num-key__main {
+  color: var(--cl-main-dim-on-equals);
+}
+
+/* LCD status indicators: inactive stays AA-readable (7.7:1 on screen),
+   active adds a bright accent, tinted fill, and border to stand out. */
+.cl-status-indicator {
+  color: var(--cl-screen-muted);
+  border: 1px solid var(--cl-screen-border);
+  background: transparent;
+}
+.cl-status-indicator--active {
+  color: var(--cl-key-number-bg);
+  border-color: var(--cl-screen-text);
+  background: var(--cl-action-bg);
+}
+.cl-status-indicator--cmplx {
+  color: var(--cl-imag-on-dark);
+  border-color: var(--cl-imag-on-dark);
+  background: var(--cl-screen-bar);
+}
+.cl-status-indicator--unit {
+  color: var(--cl-screen-text);
+  border-color: var(--cl-screen-text);
+  background: var(--cl-screen-bar);
+}
+.cl-status-indicator--stat {
+  color: var(--cl-shift-on-dark);
+  border-color: var(--cl-shift-on-dark);
+  background: var(--cl-screen-bar);
+}
+.cl-ready-line {
+  color: var(--cl-screen-soft);
+}
+.cl-ready-line:hover {
+  color: var(--cl-screen-text);
 }
 
 /* Crisp KaTeX sizing inside LCD */
 .katex-lcd .katex {
   font-size: 1.05em;
+}
+
+/* Live mini graph behind the LCD expression/result (non-interactive layer) */
+.cl-lcd-plot {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  z-index: 0;
+  pointer-events: none;
+}
+.cl-lcd-plot * {
+  pointer-events: none;
+}
+.cl-lcd-plot-grid line {
+  stroke: var(--cl-screen-grid);
+  stroke-width: 0.6;
+  vector-effect: non-scaling-stroke;
+}
+.cl-lcd-plot-axis {
+  stroke: var(--cl-screen-grid);
+  stroke-width: 1.1;
+  vector-effect: non-scaling-stroke;
+}
+.cl-lcd-plot-curve {
+  fill: none;
+  stroke: var(--cl-screen-text);
+  stroke-opacity: 0.42;
+  stroke-width: 1.3;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  vector-effect: non-scaling-stroke;
+}
+.cl-lcd-content {
+  z-index: 1;
+  text-shadow: 0 0 6px var(--cl-screen), 0 0 3px var(--cl-screen);
+}
+.cl-lcd-content button,
+.cl-lcd-content input {
+  text-shadow: none;
+}
+.cl-lcd-input-line {
+  background: color-mix(in srgb, var(--cl-screen) 55%, transparent);
+  border-radius: 4px;
 }
 
 @keyframes lcd-blink {
@@ -37,7 +579,7 @@
   animation: lcd-blink 1.05s step-end infinite;
 }
 
-/* Subtle dark scrollbars */
+/* Subtle themed scrollbars */
 ::-webkit-scrollbar {
   width: 5px;
   height: 5px;
@@ -46,6 +588,23 @@
   background: transparent;
 }
 ::-webkit-scrollbar-thumb {
-  background: rgba(16, 185, 129, 0.25);
+  background: var(--cl-screen-border);
   border-radius: 9999px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .calc-key,
+  .cl-status-indicator,
+  .cl-ready-line,
+  .cl-theme-toggle {
+    transition: none;
+  }
+  .calc-key:active,
+  .calc-key.is-pressed {
+    transform: none;
+    box-shadow: 0 var(--cl-key-edge) 0 0 var(--key-edge, var(--cl-key-function-edge));
+  }
+  .lcd-cursor {
+    animation: none;
+  }
 }

@@ -19,18 +19,9 @@ const SHEET_COLS = ['A', 'B', 'C', 'D', 'E'];
 type FillDialogMode = 'FORMULA' | 'VALUE' | null;
 
 function createInitialGrid(): string[][] {
-  // Preloaded with Casio fx-991EX User's Guide pp. 33–36 example (A1:A3=35,42,49; B=2A-3; A4=Sum(A1:A3))
-  const g = Array.from({ length: SHEET_MAX_ROWS }, () =>
+  return Array.from({ length: SHEET_MAX_ROWS }, () =>
     Array.from({ length: SHEET_MAX_COLS }, () => '')
   );
-  g[0][0] = '35';
-  g[1][0] = '42';
-  g[2][0] = '49';
-  g[0][1] = '=2A1-3';
-  g[1][1] = '=2A2-3';
-  g[2][1] = '=2A3-3';
-  g[3][0] = '=Sum(A1:A3)';
-  return g;
 }
 
 export const SpreadsheetPanel: React.FC = () => {
@@ -43,8 +34,8 @@ export const SpreadsheetPanel: React.FC = () => {
 
   // Fill Formula / Fill Value dialogs (fx-991EX p. 36)
   const [fillMode, setFillMode] = useState<FillDialogMode>(null);
-  const [fillExpr, setFillExpr] = useState('=2A1-3');
-  const [fillRange, setFillRange] = useState('B1:B3');
+  const [fillExpr, setFillExpr] = useState('');
+  const [fillRange, setFillRange] = useState('');
   const [fillError, setFillError] = useState<string | null>(null);
 
   const liveEvaluated = useMemo(() => evaluateSpreadsheet(grid), [grid]);
@@ -82,13 +73,7 @@ export const SpreadsheetPanel: React.FC = () => {
     const startRow = selected.r + 1;
     const endRow = Math.min(SHEET_MAX_ROWS, startRow + 2);
     setFillRange(`${col}${startRow}:${col}${endRow}`);
-    if (mode === 'FORMULA') {
-      const leftCol = SHEET_COLS[Math.max(0, selected.c - 1)];
-      setFillExpr(`=2${leftCol}${startRow}-3`);
-    } else {
-      const leftCol = SHEET_COLS[Math.max(0, selected.c - 1)];
-      setFillExpr(`${leftCol}${startRow}×3`);
-    }
+    setFillExpr('');
   };
 
   const applyFillDialog = () => {
@@ -139,7 +124,7 @@ export const SpreadsheetPanel: React.FC = () => {
     <div className="space-y-1.5 text-xs font-mono">
       {/* Formula / Value Edit Box + Controls */}
       <div className="flex items-center gap-1.5">
-        <span className="px-1.5 py-0.5 rounded bg-emerald-950 text-emerald-300 border border-emerald-800/60 font-bold shrink-0">
+        <span className="px-1.5 py-0.5 rounded bg-lab-deep text-lab-soft border border-lab-border/60 font-bold shrink-0">
           {cellName}
         </span>
         <input
@@ -158,13 +143,13 @@ export const SpreadsheetPanel: React.FC = () => {
           }}
           onBlur={commitSelectedCell}
           placeholder="Const or =Sum(A1:A3), =$A$1*B1"
-          className="flex-1 min-w-0 px-2 py-1 rounded bg-[#07100c] border border-emerald-800/60 text-emerald-100 text-[11px] outline-none focus:border-emerald-400"
+          className="flex-1 min-w-0 px-2 py-1 rounded bg-lab-deep border border-lab-border/60 text-lab-light text-[11px] outline-none focus:border-lab-ink"
         />
         <button
           type="button"
           onClick={() => updateCellRaw(selected.r, selected.c, '')}
           title="Delete cell"
-          className="p-1 rounded bg-emerald-950/70 hover:bg-rose-950/60 text-rose-400 border border-emerald-900/60 cursor-pointer shrink-0"
+          className="p-1 rounded bg-lab-deep/70 hover:bg-lab-deep/60 text-lab-alpha border border-lab-deep/60 cursor-pointer shrink-0"
         >
           <Trash2 className="w-3.5 h-3.5" />
         </button>
@@ -175,14 +160,14 @@ export const SpreadsheetPanel: React.FC = () => {
         <button
           type="button"
           onClick={() => openFillDialog('FORMULA')}
-          className="px-1.5 py-0.5 rounded bg-emerald-900/45 hover:bg-emerald-800/60 text-emerald-200 border border-emerald-700/50 text-[9.5px] font-bold cursor-pointer"
+          className="px-1.5 py-0.5 rounded bg-lab-bar/45 hover:bg-lab-frame/60 text-lab-soft border border-lab-border/50 text-[9.5px] font-bold cursor-pointer"
         >
           Fill Formula
         </button>
         <button
           type="button"
           onClick={() => openFillDialog('VALUE')}
-          className="px-1.5 py-0.5 rounded bg-sky-900/40 hover:bg-sky-800/55 text-sky-200 border border-sky-700/50 text-[9.5px] font-bold cursor-pointer"
+          className="px-1.5 py-0.5 rounded bg-lab-bar/40 hover:bg-lab-frame/55 text-lab-soft border border-lab-border/50 text-[9.5px] font-bold cursor-pointer"
         >
           Fill Value
         </button>
@@ -191,7 +176,7 @@ export const SpreadsheetPanel: React.FC = () => {
             key={tok}
             type="button"
             onClick={() => insertHelper(tok)}
-            className="px-1.5 py-0.5 rounded bg-[#0d1914] hover:bg-emerald-900/45 text-teal-200 border border-emerald-800/55 text-[9.5px] cursor-pointer"
+            className="px-1.5 py-0.5 rounded bg-lab-bar hover:bg-lab-bar/45 text-lab-soft border border-lab-border/55 text-[9.5px] cursor-pointer"
           >
             {tok}
           </button>
@@ -199,7 +184,7 @@ export const SpreadsheetPanel: React.FC = () => {
         <button
           type="button"
           onClick={() => setShowFormula((v) => !v)}
-          className="px-1.5 py-0.5 rounded bg-[#0d1914] text-amber-300 border border-amber-800/50 text-[9.5px] cursor-pointer"
+          className="px-1.5 py-0.5 rounded bg-lab-bar text-lab-soft border border-lab-border/50 text-[9.5px] cursor-pointer"
           title="Toggle Show Cell (Formula / Value)"
         >
           {showFormula ? 'Show: Form' : 'Show: Val'}
@@ -209,8 +194,8 @@ export const SpreadsheetPanel: React.FC = () => {
           onClick={toggleAutoCalc}
           className={`px-1.5 py-0.5 rounded border text-[9.5px] cursor-pointer ${
             autoCalc
-              ? 'bg-emerald-950/60 text-emerald-400 border-emerald-800/50'
-              : 'bg-amber-950/40 text-amber-200 border-amber-600/50'
+              ? 'bg-lab-deep/60 text-lab-ink border-lab-border/50'
+              : 'bg-lab-deep/40 text-lab-soft border-lab-border/50'
           }`}
         >
           Auto:{autoCalc ? 'ON' : 'OFF'}
@@ -220,7 +205,7 @@ export const SpreadsheetPanel: React.FC = () => {
             type="button"
             onClick={handleRecalculate}
             title="Recalculate"
-            className="flex items-center gap-0.5 px-1.5 py-0.5 rounded bg-amber-500/25 text-amber-100 border border-amber-400/50 text-[9.5px] cursor-pointer"
+            className="flex items-center gap-0.5 px-1.5 py-0.5 rounded bg-lab-accent/25 text-lab-light border border-lab-accent/50 text-[9.5px] cursor-pointer"
           >
             <RefreshCw className="w-2.5 h-2.5" /> Calc
           </button>
@@ -228,7 +213,7 @@ export const SpreadsheetPanel: React.FC = () => {
         <button
           type="button"
           onClick={handleDeleteAll}
-          className="ml-auto px-1.5 py-0.5 rounded bg-rose-950/40 hover:bg-rose-900/50 text-rose-300 border border-rose-800/50 text-[9.5px] cursor-pointer"
+          className="ml-auto px-1.5 py-0.5 rounded bg-lab-deep/40 hover:bg-lab-bar/50 text-lab-soft border border-lab-border/50 text-[9.5px] cursor-pointer"
         >
           Del All
         </button>
@@ -236,21 +221,21 @@ export const SpreadsheetPanel: React.FC = () => {
 
       {/* Fill Formula / Fill Value Dialog */}
       {fillMode && (
-        <div className="p-2 rounded-lg bg-[#0b1612] border border-emerald-600/60 space-y-1.5">
+        <div className="p-2 rounded-lg bg-lab-bar border border-lab-border/60 space-y-1.5">
           <div className="flex items-center justify-between">
-            <span className="text-[10.5px] font-bold text-emerald-300">
+            <span className="text-[10.5px] font-bold text-lab-soft">
               {fillMode === 'FORMULA' ? 'Fill Formula' : 'Fill Value'}
             </span>
             <button
               type="button"
               onClick={() => setFillMode(null)}
-              className="text-slate-400 hover:text-slate-200 cursor-pointer"
+              className="text-lab-muted hover:text-lab-soft cursor-pointer"
             >
               <X className="w-3.5 h-3.5" />
             </button>
           </div>
           <div className="grid grid-cols-[54px_1fr] gap-1.5 items-center text-[10.5px]">
-            <span className="text-emerald-500">{fillMode === 'FORMULA' ? 'Form:' : 'Value:'}</span>
+            <span className="text-lab-ink">{fillMode === 'FORMULA' ? 'Form:' : 'Value:'}</span>
             <input
               type="text"
               value={fillExpr}
@@ -262,9 +247,9 @@ export const SpreadsheetPanel: React.FC = () => {
                 }
               }}
               placeholder={fillMode === 'FORMULA' ? '=2A1-3 or $A$1*B1' : 'B1×3'}
-              className="px-1.5 py-1 rounded bg-[#07100c] border border-emerald-800/60 text-emerald-100 outline-none focus:border-emerald-400"
+              className="px-1.5 py-1 rounded bg-lab-deep border border-lab-border/60 text-lab-light outline-none focus:border-lab-ink"
             />
-            <span className="text-emerald-500">Range:</span>
+            <span className="text-lab-ink">Range:</span>
             <input
               type="text"
               value={fillRange}
@@ -276,22 +261,22 @@ export const SpreadsheetPanel: React.FC = () => {
                 }
               }}
               placeholder="B1:B3"
-              className="px-1.5 py-1 rounded bg-[#07100c] border border-emerald-800/60 text-emerald-100 outline-none focus:border-emerald-400"
+              className="px-1.5 py-1 rounded bg-lab-deep border border-lab-border/60 text-lab-light outline-none focus:border-lab-ink"
             />
           </div>
-          {fillError && <div className="text-rose-400 text-[10px]">{fillError}</div>}
+          {fillError && <div className="text-lab-alpha text-[10px]">{fillError}</div>}
           <div className="flex justify-end gap-1.5">
             <button
               type="button"
               onClick={() => setFillMode(null)}
-              className="px-2 py-0.5 rounded bg-emerald-950/70 text-emerald-400 border border-emerald-900/60 text-[10px] cursor-pointer"
+              className="px-2 py-0.5 rounded bg-lab-deep/70 text-lab-ink border border-lab-deep/60 text-[10px] cursor-pointer"
             >
               Cancel
             </button>
             <button
               type="button"
               onClick={applyFillDialog}
-              className="px-2.5 py-0.5 rounded bg-emerald-600 hover:bg-emerald-500 text-white font-bold text-[10px] cursor-pointer"
+              className="px-2.5 py-0.5 rounded bg-lab-action hover:bg-lab-action-hover text-lab-light font-bold text-[10px] cursor-pointer"
             >
               Apply
             </button>
@@ -300,13 +285,13 @@ export const SpreadsheetPanel: React.FC = () => {
       )}
 
       {/* A1:E45 Spreadsheet Grid */}
-      <div className="max-h-40 overflow-auto rounded border border-emerald-900/60 bg-[#07100c]">
+      <div className="max-h-40 overflow-auto rounded border border-lab-deep/60 bg-lab-deep">
         <table className="w-full border-collapse text-[10px]">
-          <thead className="sticky top-0 bg-[#0d1914] text-emerald-400 z-10">
+          <thead className="sticky top-0 bg-lab-bar text-lab-ink z-10">
             <tr>
-              <th className="w-6 border border-emerald-900/50 py-0.5">#</th>
+              <th className="w-6 border border-lab-deep/50 py-0.5">#</th>
               {SHEET_COLS.map((c) => (
-                <th key={c} className="border border-emerald-900/50 py-0.5 px-1">
+                <th key={c} className="border border-lab-deep/50 py-0.5 px-1">
                   {c}
                 </th>
               ))}
@@ -315,7 +300,7 @@ export const SpreadsheetPanel: React.FC = () => {
           <tbody>
             {grid.slice(0, visibleRows).map((row, r) => (
               <tr key={r}>
-                <td className="text-center text-emerald-600 border border-emerald-900/40 bg-[#0a1410]">
+                <td className="text-center text-lab-muted border border-lab-deep/40 bg-lab-bar">
                   {r + 1}
                 </td>
                 {row.map((raw, c) => {
@@ -330,12 +315,12 @@ export const SpreadsheetPanel: React.FC = () => {
                       title={isFormula ? `${raw} → ${val}` : String(val)}
                       className={`border px-1 py-0.5 text-right truncate max-w-[60px] cursor-pointer ${
                         isSel
-                          ? 'border-emerald-400 bg-emerald-500/20 text-emerald-50 font-bold'
+                          ? 'border-lab-ink bg-lab-action-hover/20 text-lab-light font-bold'
                           : isErr
-                            ? 'border-emerald-900/40 text-rose-400'
+                            ? 'border-lab-deep/40 text-lab-alpha'
                             : isFormula
-                              ? 'border-emerald-900/40 text-sky-200 hover:bg-emerald-950/50'
-                              : 'border-emerald-900/40 text-emerald-200/90 hover:bg-emerald-950/50'
+                              ? 'border-lab-deep/40 text-lab-soft hover:bg-lab-deep/50'
+                              : 'border-lab-deep/40 text-lab-soft hover:bg-lab-deep/50'
                       }`}
                     >
                       {typeof val === 'number' ? formatNum(val, 5) : val}
@@ -352,7 +337,7 @@ export const SpreadsheetPanel: React.FC = () => {
         <button
           type="button"
           onClick={() => setVisibleRows((v) => Math.min(SHEET_MAX_ROWS, v + 15))}
-          className="w-full py-0.5 rounded bg-emerald-950/60 hover:bg-emerald-900/50 text-emerald-400 text-[10px] cursor-pointer"
+          className="w-full py-0.5 rounded bg-lab-deep/60 hover:bg-lab-bar/50 text-lab-ink text-[10px] cursor-pointer"
         >
           Show more rows ({visibleRows}/{SHEET_MAX_ROWS})
         </button>

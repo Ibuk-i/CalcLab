@@ -37,10 +37,10 @@ interface GraphPanelProps {
 
 const CURVE_KEYS: CurveKey[] = ['f', 'g', 'h'];
 const FEATURE_COLORS: Record<FeaturePoint['kind'], string> = {
-  ROOT: '#fbbf24',
-  YINT: '#fb923c',
-  INTERSECT: '#f472b6',
-  EXTREMUM: '#a78bfa',
+  ROOT: 'var(--cl-shift-on-dark)',
+  YINT: 'var(--cl-memory-on-dark)',
+  INTERSECT: 'var(--cl-imag-on-dark)',
+  EXTREMUM: 'var(--cl-base-n-on-dark)',
 };
 
 function ticksFor(min: number, max: number, step: number): number[] {
@@ -271,7 +271,7 @@ export const GraphPanel: React.FC<GraphPanelProps> = ({
               onChange={(e) => setters[key](e.target.value)}
               placeholder={key === 'h' ? 'optional 3rd function' : 'e.g. sin(x)'}
               aria-label={`${key}(x)`}
-              className="flex-1 min-w-0 px-1.5 py-0.5 rounded bg-[#07100c] border border-emerald-800/60 text-emerald-100 outline-none placeholder:text-emerald-800"
+              className="flex-1 min-w-0 px-1.5 py-0.5 rounded bg-lab-deep border border-lab-border/60 text-lab-light outline-none placeholder:text-lab-muted"
               style={{ borderColor: values[key] ? `${CURVE_COLORS[key]}66` : undefined }}
             />
             {values[key] && (
@@ -279,7 +279,7 @@ export const GraphPanel: React.FC<GraphPanelProps> = ({
                 type="button"
                 onClick={() => setters[key]('')}
                 title={`Clear ${key}(x)`}
-                className="px-1 text-emerald-700 hover:text-rose-400 cursor-pointer"
+                className="px-1 text-lab-muted hover:text-lab-alpha cursor-pointer"
               >
                 ×
               </button>
@@ -291,7 +291,7 @@ export const GraphPanel: React.FC<GraphPanelProps> = ({
       {/* Interactive graph viewport */}
       <div
         ref={wrapRef}
-        className="relative rounded-lg bg-[#060e0b] border border-emerald-900/60 overflow-hidden h-48"
+        className="relative rounded-lg bg-lab-deep border border-lab-deep/60 overflow-hidden h-48"
       >
         <svg
           ref={svgRef}
@@ -310,8 +310,8 @@ export const GraphPanel: React.FC<GraphPanelProps> = ({
             const sx = toSvgX(x, view, size.w);
             return (
               <g key={`x${x}`}>
-                <line x1={sx} y1={0} x2={sx} y2={size.h} stroke="#142d24" strokeWidth="0.75" />
-                <text x={sx + 2} y={size.h - 3} fill="#3f7563" fontSize="8">
+                <line x1={sx} y1={0} x2={sx} y2={size.h} stroke="var(--cl-action-bg)" strokeWidth="0.75" />
+                <text x={sx + 2} y={size.h - 3} fill="var(--cl-screen-muted)" fontSize="8">
                   {formatNum(x, 4)}
                 </text>
               </g>
@@ -321,8 +321,8 @@ export const GraphPanel: React.FC<GraphPanelProps> = ({
             const sy = toSvgY(y, view, size.h);
             return (
               <g key={`y${y}`}>
-                <line x1={0} y1={sy} x2={size.w} y2={sy} stroke="#142d24" strokeWidth="0.75" />
-                <text x={3} y={sy - 3} fill="#3f7563" fontSize="8">
+                <line x1={0} y1={sy} x2={size.w} y2={sy} stroke="var(--cl-action-bg)" strokeWidth="0.75" />
+                <text x={3} y={sy - 3} fill="var(--cl-screen-muted)" fontSize="8">
                   {formatNum(y, 4)}
                 </text>
               </g>
@@ -336,7 +336,7 @@ export const GraphPanel: React.FC<GraphPanelProps> = ({
               y1={toSvgY(0, view, size.h)}
               x2={size.w}
               y2={toSvgY(0, view, size.h)}
-              stroke="#2f6b55"
+              stroke="var(--cl-action-bg)"
               strokeWidth="1.2"
             />
           )}
@@ -346,7 +346,7 @@ export const GraphPanel: React.FC<GraphPanelProps> = ({
               y1={0}
               x2={toSvgX(0, view, size.w)}
               y2={size.h}
-              stroke="#2f6b55"
+              stroke="var(--cl-action-bg)"
               strokeWidth="1.2"
             />
           )}
@@ -378,7 +378,7 @@ export const GraphPanel: React.FC<GraphPanelProps> = ({
                 cy={cy}
                 r={selectedPt === pt ? 5 : 3.5}
                 fill={FEATURE_COLORS[pt.kind]}
-                stroke="#060e0b"
+                stroke="var(--cl-screen-deep)"
                 strokeWidth="1"
                 className="cursor-pointer"
                 onPointerDown={(e) => e.stopPropagation()}
@@ -398,7 +398,7 @@ export const GraphPanel: React.FC<GraphPanelProps> = ({
                 y1={0}
                 x2={toSvgX(trace.x, view, size.w)}
                 y2={size.h}
-                stroke="#94a3b8"
+                stroke="var(--cl-screen-border)"
                 strokeWidth="0.8"
                 strokeDasharray="3 3"
               />
@@ -407,7 +407,7 @@ export const GraphPanel: React.FC<GraphPanelProps> = ({
                 y1={toSvgY(trace.y, view, size.h)}
                 x2={size.w}
                 y2={toSvgY(trace.y, view, size.h)}
-                stroke="#94a3b8"
+                stroke="var(--cl-screen-border)"
                 strokeWidth="0.8"
                 strokeDasharray="3 3"
               />
@@ -416,7 +416,7 @@ export const GraphPanel: React.FC<GraphPanelProps> = ({
                 cy={toSvgY(trace.y, view, size.h)}
                 r={4.5}
                 fill={trace.color}
-                stroke="#f8fafc"
+                stroke="var(--cl-key-number-bg)"
                 strokeWidth="1.2"
               />
             </g>
@@ -428,7 +428,7 @@ export const GraphPanel: React.FC<GraphPanelProps> = ({
           <button
             type="button"
             onClick={() => zoomCenter(0.7)}
-            className="p-1 rounded bg-[#0d1914]/90 border border-emerald-800/60 text-emerald-300 cursor-pointer hover:bg-emerald-900/60"
+            className="p-1 rounded bg-lab-bar/90 border border-lab-border/60 text-lab-soft cursor-pointer hover:bg-lab-bar/60"
             title="Zoom In"
             aria-label="Zoom In"
           >
@@ -437,7 +437,7 @@ export const GraphPanel: React.FC<GraphPanelProps> = ({
           <button
             type="button"
             onClick={() => zoomCenter(1.4)}
-            className="p-1 rounded bg-[#0d1914]/90 border border-emerald-800/60 text-emerald-300 cursor-pointer hover:bg-emerald-900/60"
+            className="p-1 rounded bg-lab-bar/90 border border-lab-border/60 text-lab-soft cursor-pointer hover:bg-lab-bar/60"
             title="Zoom Out"
             aria-label="Zoom Out"
           >
@@ -446,7 +446,7 @@ export const GraphPanel: React.FC<GraphPanelProps> = ({
           <button
             type="button"
             onClick={resetView}
-            className="flex items-center gap-0.5 px-1.5 py-1 rounded bg-[#0d1914]/90 border border-emerald-800/60 text-emerald-300 cursor-pointer hover:bg-emerald-900/60 text-[9px]"
+            className="flex items-center gap-0.5 px-1.5 py-1 rounded bg-lab-bar/90 border border-lab-border/60 text-lab-soft cursor-pointer hover:bg-lab-bar/60 text-[9px]"
             title="Reset View"
           >
             <RotateCcw className="w-3 h-3" /> Reset
@@ -456,10 +456,10 @@ export const GraphPanel: React.FC<GraphPanelProps> = ({
 
       {/* Trace / Feature coordinate readout */}
       <div className="min-h-[16px] flex items-center justify-between gap-2 text-[10px]">
-        <span className="font-semibold text-emerald-300 truncate">
+        <span className="font-semibold text-lab-soft truncate">
           {selectedPt ? selectedPt.label : traceText ?? 'Hover or touch graph to trace'}
         </span>
-        <span className="text-emerald-700 shrink-0">{curves.length}/3 active</span>
+        <span className="text-lab-muted shrink-0">{curves.length}/3 active</span>
       </div>
 
       {/* Automatic detection pills */}
@@ -472,19 +472,22 @@ export const GraphPanel: React.FC<GraphPanelProps> = ({
             className="px-1.5 py-0.5 rounded border cursor-pointer hover:brightness-125"
             style={{
               color: FEATURE_COLORS[pt.kind],
-              borderColor: `${FEATURE_COLORS[pt.kind]}66`,
-              backgroundColor: selectedPt === pt ? `${FEATURE_COLORS[pt.kind]}30` : '#07100c',
+              borderColor: `color-mix(in oklab, ${FEATURE_COLORS[pt.kind]} 40%, transparent)`,
+              backgroundColor:
+                selectedPt === pt
+                  ? `color-mix(in oklab, ${FEATURE_COLORS[pt.kind]} 19%, transparent)`
+                  : 'var(--cl-screen-deep)',
             }}
           >
             {pt.label}
           </button>
         ))}
         {features.length === 0 && (
-          <span className="text-emerald-800">No roots / y-int / intersections in view</span>
+          <span className="text-lab-muted">No roots / y-int / intersections in view</span>
         )}
       </div>
 
-      <div className="text-[9px] text-emerald-700">
+      <div className="text-[9px] text-lab-muted">
         Drag to pan · scroll / pinch / ± to zoom · hover to trace
       </div>
     </div>

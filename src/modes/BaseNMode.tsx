@@ -41,17 +41,11 @@ const PREFIX_QUICK = [
 
 export const BaseNPanel: React.FC<BaseNPanelProps> = ({ bridgeRef, onOpenOptn }) => {
   const [activeBase, setActiveBase] = useState<BaseType>('DEC');
-  const [expr, setExpr] = useState<string>('d10 + h10 + b10 + o10');
-  const [result, setResult] = useState<number | null>(() => {
-    try {
-      return evaluateBaseNExpression('d10 + h10 + b10 + o10', 'DEC');
-    } catch {
-      return null;
-    }
-  });
-  const [lastExprLabel, setLastExprLabel] = useState<string>('d10 + h10 + b10 + o10');
+  const [expr, setExpr] = useState<string>('');
+  const [result, setResult] = useState<number | null>(null);
+  const [lastExprLabel, setLastExprLabel] = useState<string>('');
   const [error, setError] = useState<string | null>(null);
-  const [justEvaluated, setJustEvaluated] = useState<boolean>(true);
+  const [justEvaluated, setJustEvaluated] = useState<boolean>(false);
   const inputRef = useRef<HTMLInputElement | null>(null);
 
   const evaluate = useCallback(
@@ -59,10 +53,10 @@ export const BaseNPanel: React.FC<BaseNPanelProps> = ({ bridgeRef, onOpenOptn })
       const targetExpr = (overrideExpr ?? expr).trim();
       const targetBase = overrideBase ?? activeBase;
       if (!targetExpr) {
-        setResult(0);
+        setResult(null);
         setLastExprLabel('');
         setError(null);
-        setJustEvaluated(true);
+        setJustEvaluated(false);
         return;
       }
       try {
@@ -157,7 +151,7 @@ export const BaseNPanel: React.FC<BaseNPanelProps> = ({ bridgeRef, onOpenOptn })
           setTimeout(() => inputRef.current?.focus(), 0);
           return true;
         }
-        setResult(0);
+        setResult(null);
         setLastExprLabel('');
         setError(null);
         setJustEvaluated(false);
@@ -231,7 +225,7 @@ export const BaseNPanel: React.FC<BaseNPanelProps> = ({ bridgeRef, onOpenOptn })
   return (
     <div className="space-y-2 text-xs font-mono">
       {/* Top Bar: Active Base Conversion Keys + OPTN */}
-      <div className="flex items-center justify-between gap-1 pb-1 border-b border-emerald-900/50">
+      <div className="flex items-center justify-between gap-1 pb-1 border-b border-lab-deep/50">
         <div className="flex items-center gap-1 flex-wrap">
           {BASES.map((b) => {
             const active = activeBase === b.id;
@@ -243,8 +237,8 @@ export const BaseNPanel: React.FC<BaseNPanelProps> = ({ bridgeRef, onOpenOptn })
                 title={`Switch / convert to ${b.label} (${b.keyHint})`}
                 className={`px-2 py-0.5 rounded font-bold cursor-pointer border transition-colors ${
                   active
-                    ? 'bg-sky-500/25 text-sky-100 border-sky-400/70'
-                    : 'bg-emerald-950/60 text-emerald-500 border-emerald-900/50 hover:text-emerald-200'
+                    ? 'bg-lab-base/25 text-lab-light border-lab-base/70'
+                    : 'bg-lab-deep/60 text-lab-ink border-lab-deep/50 hover:text-lab-soft'
                 }`}
               >
                 {b.label}
@@ -257,17 +251,17 @@ export const BaseNPanel: React.FC<BaseNPanelProps> = ({ bridgeRef, onOpenOptn })
         <button
           type="button"
           onClick={() => onOpenOptn?.()}
-          className="px-1.5 py-0.5 rounded text-[9.5px] font-bold bg-teal-950/70 text-teal-300 border border-teal-700/50 hover:bg-teal-900/60 cursor-pointer shrink-0"
+          className="px-1.5 py-0.5 rounded text-[9.5px] font-bold bg-lab-deep/70 text-lab-soft border border-lab-border/50 hover:bg-lab-bar/60 cursor-pointer shrink-0"
         >
           OPTN
         </button>
       </div>
 
       {/* Expression Input Row */}
-      <div className="bg-[#07100c] p-2 rounded-lg border border-emerald-800/60 space-y-1.5">
+      <div className="bg-lab-deep p-2 rounded-lg border border-lab-border/60 space-y-1.5">
         <div className="flex items-center justify-between text-[9.5px]">
-          <span className="text-sky-400 font-bold">[{activeBase}]</span>
-          <span className="text-emerald-600">32-bit Signed · Two&apos;s Complement</span>
+          <span className="text-lab-base font-bold">[{activeBase}]</span>
+          <span className="text-lab-muted">32-bit Signed · Two&apos;s Complement</span>
         </div>
 
         <div className="flex items-center gap-1.5">
@@ -286,7 +280,7 @@ export const BaseNPanel: React.FC<BaseNPanelProps> = ({ bridgeRef, onOpenOptn })
               }
             }}
             placeholder="e.g. d10 + h10 + b10 + o10, Not(1010)"
-            className="flex-1 min-w-0 px-2 py-1.5 rounded bg-[#0c1914] border border-emerald-700/60 text-emerald-100 text-xs outline-none focus:border-emerald-400"
+            className="flex-1 min-w-0 px-2 py-1.5 rounded bg-lab-bar border border-lab-border/60 text-lab-light text-xs outline-none placeholder:text-lab-muted focus:border-lab-ink"
           />
           {expr && (
             <button
@@ -298,7 +292,7 @@ export const BaseNPanel: React.FC<BaseNPanelProps> = ({ bridgeRef, onOpenOptn })
                 inputRef.current?.focus();
               }}
               title="Clear expression"
-              className="p-1.5 rounded bg-emerald-950/70 hover:bg-rose-950/60 text-rose-400 border border-emerald-900/60 cursor-pointer"
+              className="p-1.5 rounded bg-lab-deep/70 hover:bg-lab-deep/60 text-lab-alpha border border-lab-deep/60 cursor-pointer"
             >
               <Trash2 className="w-3.5 h-3.5" />
             </button>
@@ -307,7 +301,7 @@ export const BaseNPanel: React.FC<BaseNPanelProps> = ({ bridgeRef, onOpenOptn })
             type="button"
             onClick={() => evaluate()}
             title="Evaluate (=)"
-            className="px-2.5 py-1.5 rounded bg-emerald-600/80 hover:bg-emerald-500 text-white font-bold text-xs cursor-pointer flex items-center gap-1 shrink-0"
+            className="px-2.5 py-1.5 rounded bg-lab-action/80 hover:bg-lab-action-hover text-lab-light font-bold text-xs cursor-pointer flex items-center gap-1 shrink-0"
           >
             <Play className="w-3 h-3" /> =
           </button>
@@ -315,14 +309,14 @@ export const BaseNPanel: React.FC<BaseNPanelProps> = ({ bridgeRef, onOpenOptn })
 
         {/* Active Base Result Display */}
         {error ? (
-          <div className="text-rose-400 text-[10.5px] font-semibold pt-0.5">{error}</div>
+          <div className="text-lab-alpha text-[10.5px] font-semibold pt-0.5">{error}</div>
         ) : (
-          <div className="flex items-baseline justify-between gap-2 pt-1 border-t border-emerald-900/40">
-            <span className="text-[9.5px] text-emerald-600 truncate">
+          <div className="flex items-baseline justify-between gap-2 pt-1 border-t border-lab-deep/40">
+            <span className="text-[9.5px] text-lab-muted truncate">
               {lastExprLabel ? `${lastExprLabel} =` : 'Result'}
             </span>
             <span
-              className={`font-bold text-emerald-100 text-right break-all ${
+              className={`font-bold text-lab-light text-right break-all ${
                 activeBase === 'BIN' ? 'text-[10px] tracking-tight' : 'text-sm'
               }`}
             >
@@ -342,8 +336,8 @@ export const BaseNPanel: React.FC<BaseNPanelProps> = ({ bridgeRef, onOpenOptn })
             title={`Hex digit ${hex}`}
             className={`py-1 rounded text-[10.5px] font-bold border cursor-pointer active:scale-95 transition-colors ${
               activeHexPrefix
-                ? 'bg-sky-900/40 hover:bg-sky-800/55 text-sky-100 border-sky-600/55'
-                : 'bg-[#0d1914] hover:bg-emerald-900/40 text-emerald-400/85 border-emerald-900/60'
+                ? 'bg-lab-bar/40 hover:bg-lab-frame/55 text-lab-light border-lab-border/55'
+                : 'bg-lab-bar hover:bg-lab-bar/40 text-lab-ink border-lab-deep/60'
             }`}
           >
             {hex}
@@ -359,18 +353,18 @@ export const BaseNPanel: React.FC<BaseNPanelProps> = ({ bridgeRef, onOpenOptn })
             type="button"
             onClick={() => insertToken(p.token)}
             title={p.title}
-            className="px-2 py-0.5 rounded bg-amber-950/35 hover:bg-amber-900/45 text-amber-200 border border-amber-700/50 text-[10px] font-bold cursor-pointer"
+            className="px-2 py-0.5 rounded bg-lab-deep/35 hover:bg-lab-bar/45 text-lab-soft border border-lab-border/50 text-[10px] font-bold cursor-pointer"
           >
             {p.label}
           </button>
         ))}
-        <span className="text-emerald-800 text-[10px] px-0.5">|</span>
+        <span className="text-lab-muted text-[10px] px-0.5">|</span>
         {LOGIC_QUICK.map((op) => (
           <button
             key={op.label}
             type="button"
             onClick={() => insertToken(op.token)}
-            className="px-1.5 py-0.5 rounded bg-emerald-900/40 hover:bg-emerald-800/55 text-teal-200 border border-emerald-700/45 text-[10px] cursor-pointer"
+            className="px-1.5 py-0.5 rounded bg-lab-bar/40 hover:bg-lab-frame/55 text-lab-soft border border-lab-border/45 text-[10px] cursor-pointer"
           >
             {op.label}
           </button>
@@ -378,7 +372,7 @@ export const BaseNPanel: React.FC<BaseNPanelProps> = ({ bridgeRef, onOpenOptn })
       </div>
 
       {/* Live 4-Base Conversion Readout */}
-      <div className="space-y-1 pt-1 border-t border-emerald-900/40">
+      <div className="space-y-1 pt-1 border-t border-lab-deep/40">
         {BASES.map((b) => {
           const active = activeBase === b.id;
           return (
@@ -388,13 +382,13 @@ export const BaseNPanel: React.FC<BaseNPanelProps> = ({ bridgeRef, onOpenOptn })
               onClick={() => switchBase(b.id)}
               className={`w-full px-2 py-1 rounded border flex items-center justify-between gap-2 text-left cursor-pointer transition-colors ${
                 active
-                  ? 'bg-emerald-950/55 border-sky-500/50'
-                  : 'bg-[#07100c] border-emerald-900/50 hover:border-emerald-700/60'
+                  ? 'bg-lab-deep/55 border-lab-base/50'
+                  : 'bg-lab-deep border-lab-deep/50 hover:border-lab-border/60'
               }`}
             >
               <span
                 className={`text-[10px] font-bold w-8 shrink-0 ${
-                  active ? 'text-sky-300' : 'text-emerald-500'
+                  active ? 'text-lab-soft' : 'text-lab-ink'
                 }`}
               >
                 {b.label}
@@ -402,7 +396,7 @@ export const BaseNPanel: React.FC<BaseNPanelProps> = ({ bridgeRef, onOpenOptn })
               <span
                 className={`truncate text-right ${
                   b.id === 'BIN' ? 'text-[9.5px] tracking-tight' : 'text-[10.5px]'
-                } ${active ? 'text-emerald-50 font-bold' : 'text-emerald-200/90'}`}
+                } ${active ? 'text-lab-light font-bold' : 'text-lab-soft'}`}
               >
                 {displayValue === null ? '—' : formatBaseNGrouped(displayValue, b.id)}
               </span>

@@ -53,67 +53,31 @@ const SUBSCRIPTS = ['x₁', 'x₂', 'x₃', 'x₄'];
 
 const createGrid = (rows: number, cols: number, identity = false): string[][] =>
   Array.from({ length: rows }, (_, r) =>
-    Array.from({ length: cols }, (_, c) => (identity && r === c ? '1' : '0'))
+    Array.from({ length: cols }, (_, c) => (identity && r === c ? '1' : ''))
   );
 
 const clampDim = (n: number): number => Math.max(1, Math.min(4, Math.round(n)));
 
 const resizeGrid = (prev: string[][], rows: number, cols: number): string[][] =>
   Array.from({ length: rows }, (_, r) =>
-    Array.from({ length: cols }, (_, c) => prev[r]?.[c] ?? '0')
+    Array.from({ length: cols }, (_, c) => prev[r]?.[c] ?? '')
   );
 
-function getDefaultBank(isComplexMode: boolean): MatrixBank {
-  if (isComplexMode) {
-    return {
-      MatA: {
-        rows: 2,
-        cols: 2,
-        cells: [
-          ['3+4i', '-2i'],
-          ['-2i', '5∠30'],
-        ],
-      },
-      MatB: {
-        rows: 2,
-        cols: 2,
-        cells: [
-          ['1∠0', '0'],
-          ['0', '1∠0'],
-        ],
-      },
-      MatC: { rows: 2, cols: 3, cells: createGrid(2, 3, true) },
-      MatD: { rows: 3, cols: 2, cells: createGrid(3, 2, true) },
-    };
-  }
+function getDefaultBank(): MatrixBank {
   return {
-    MatA: {
-      rows: 2,
-      cols: 2,
-      cells: [
-        ['2', '1'],
-        ['1', '1'],
-      ],
-    },
-    MatB: {
-      rows: 2,
-      cols: 2,
-      cells: [
-        ['2', '-1'],
-        ['-1', '2'],
-      ],
-    },
-    MatC: { rows: 2, cols: 3, cells: createGrid(2, 3, true) },
-    MatD: { rows: 3, cols: 2, cells: createGrid(3, 2, true) },
+    MatA: { rows: 2, cols: 2, cells: createGrid(2, 2) },
+    MatB: { rows: 2, cols: 2, cells: createGrid(2, 2) },
+    MatC: { rows: 2, cols: 3, cells: createGrid(2, 3) },
+    MatD: { rows: 3, cols: 2, cells: createGrid(3, 2) },
   };
 }
 
-function loadBank(storageKey: string, isComplexMode: boolean): MatrixBank {
+function loadBank(storageKey: string): MatrixBank {
   try {
     const raw = localStorage.getItem(storageKey);
     if (raw) {
       const parsed = JSON.parse(raw) as Partial<MatrixBank>;
-      const fallback = getDefaultBank(isComplexMode);
+      const fallback = getDefaultBank();
       const result: MatrixBank = { ...fallback };
       for (const s of SLOTS) {
         const m = parsed[s];
@@ -137,7 +101,7 @@ function loadBank(storageKey: string, isComplexMode: boolean): MatrixBank {
   } catch {
     // ignore storage errors
   }
-  return getDefaultBank(isComplexMode);
+  return getDefaultBank();
 }
 
 function loadMatAns(storageKey: string): StoredMatrix | null {
@@ -166,7 +130,7 @@ export const MatrixPanel: React.FC<MatrixPanelProps> = ({
   const bankKey = isComplexMode ? 'fx991ex_pwa_cmatrix_bank_v1' : 'fx991ex_pwa_matrix_bank_v1';
   const ansKey = isComplexMode ? 'fx991ex_pwa_cmatrix_ans_v1' : 'fx991ex_pwa_matrix_ans_v1';
 
-  const [bank, setBank] = useState<MatrixBank>(() => loadBank(bankKey, isComplexMode));
+  const [bank, setBank] = useState<MatrixBank>(() => loadBank(bankKey));
   const [matAns, setMatAns] = useState<StoredMatrix | null>(() => loadMatAns(ansKey));
   const [view, setView] = useState<MatrixView>('DEFINE');
 
@@ -180,7 +144,7 @@ export const MatrixPanel: React.FC<MatrixPanelProps> = ({
   const cellRefs = useRef<(HTMLInputElement | null)[][]>([]);
 
   // Calculation screen state
-  const [expr, setExpr] = useState<string>('MatA × MatB');
+  const [expr, setExpr] = useState<string>('');
   const [lastExprLabel, setLastExprLabel] = useState<string>('');
   const [calcResult, setCalcResult] = useState<MatrixEvalOutcome | null>(null);
   const [showingMatAnsScreen, setShowingMatAnsScreen] = useState(false);
@@ -189,9 +153,7 @@ export const MatrixPanel: React.FC<MatrixPanelProps> = ({
 
   // Complex Matrix / Phasor Solver state (Ax = b, Det, Inv, Transpose)
   const [solveSlot, setSolveSlot] = useState<MatrixVarName>('MatA');
-  const [rhsVec, setRhsVec] = useState<string[]>(() =>
-    isComplexMode ? ['10∠0', '5∠-30', '0', '0'] : ['5', '5', '0', '0']
-  );
+  const [rhsVec, setRhsVec] = useState<string[]>(() => ['', '', '', '']);
   const [solverResult, setSolverResult] = useState<SolverResult | null>(null);
   const [copiedToMatAns, setCopiedToMatAns] = useState(false);
 
@@ -615,15 +577,15 @@ export const MatrixPanel: React.FC<MatrixPanelProps> = ({
   return (
     <div className="space-y-2 text-xs font-mono">
       {/* Top Mode Navigation Bar (Casio fx-991EX workflow tabs) */}
-      <div className="flex items-center justify-between gap-1 pb-1 border-b border-emerald-900/50">
+      <div className="flex items-center justify-between gap-1 pb-1 border-b border-lab-deep/50">
         <div className="flex items-center gap-1 flex-wrap">
           <button
             type="button"
             onClick={openDefineWizard}
             className={`px-1.5 py-0.5 rounded text-[10px] font-bold cursor-pointer border transition-colors ${
               view === 'DEFINE'
-                ? 'bg-emerald-500/25 text-emerald-100 border-emerald-400/60'
-                : 'bg-emerald-950/60 text-emerald-500 border-emerald-900/50 hover:text-emerald-200'
+                ? 'bg-lab-action-hover/25 text-lab-light border-lab-ink/60'
+                : 'bg-lab-deep/60 text-lab-ink border-lab-deep/50 hover:text-lab-soft'
             }`}
           >
             Define
@@ -633,8 +595,8 @@ export const MatrixPanel: React.FC<MatrixPanelProps> = ({
             onClick={openEditPicker}
             className={`px-1.5 py-0.5 rounded text-[10px] font-bold cursor-pointer border transition-colors ${
               view === 'EDIT_PICK' || view === 'EDIT'
-                ? 'bg-emerald-500/25 text-emerald-100 border-emerald-400/60'
-                : 'bg-emerald-950/60 text-emerald-500 border-emerald-900/50 hover:text-emerald-200'
+                ? 'bg-lab-action-hover/25 text-lab-light border-lab-ink/60'
+                : 'bg-lab-deep/60 text-lab-ink border-lab-deep/50 hover:text-lab-soft'
             }`}
           >
             Edit
@@ -644,8 +606,8 @@ export const MatrixPanel: React.FC<MatrixPanelProps> = ({
             onClick={() => openCalcScreen(true)}
             className={`flex items-center gap-1 px-1.5 py-0.5 rounded text-[10px] font-bold cursor-pointer border transition-colors ${
               view === 'CALC'
-                ? 'bg-sky-500/25 text-sky-100 border-sky-400/60'
-                : 'bg-emerald-950/60 text-emerald-500 border-emerald-900/50 hover:text-emerald-200'
+                ? 'bg-lab-base/25 text-lab-light border-lab-base/60'
+                : 'bg-lab-deep/60 text-lab-ink border-lab-deep/50 hover:text-lab-soft'
             }`}
           >
             <Calculator className="w-2.5 h-2.5" />
@@ -656,8 +618,8 @@ export const MatrixPanel: React.FC<MatrixPanelProps> = ({
             onClick={openSolveScreen}
             className={`px-1.5 py-0.5 rounded text-[10px] font-bold cursor-pointer border transition-colors ${
               view === 'SOLVE'
-                ? 'bg-violet-500/25 text-violet-100 border-violet-400/60'
-                : 'bg-emerald-950/60 text-emerald-500 border-emerald-900/50 hover:text-emerald-200'
+                ? 'bg-lab-imag/25 text-lab-light border-lab-imag/60'
+                : 'bg-lab-deep/60 text-lab-ink border-lab-deep/50 hover:text-lab-soft'
             }`}
           >
             {isComplexMode ? 'Phasor' : 'Ax=b'}
@@ -667,7 +629,7 @@ export const MatrixPanel: React.FC<MatrixPanelProps> = ({
         <button
           type="button"
           onClick={() => onOpenOptn?.()}
-          className="px-1.5 py-0.5 rounded text-[9.5px] font-bold bg-teal-950/70 text-teal-300 border border-teal-700/50 hover:bg-teal-900/60 cursor-pointer"
+          className="px-1.5 py-0.5 rounded text-[9.5px] font-bold bg-lab-deep/70 text-lab-soft border border-lab-border/50 hover:bg-lab-bar/60 cursor-pointer"
         >
           OPTN
         </button>
@@ -675,15 +637,15 @@ export const MatrixPanel: React.FC<MatrixPanelProps> = ({
 
       {/* ========================= VIEW: DEFINE WIZARD ========================= */}
       {view === 'DEFINE' && (
-        <div className="space-y-2.5 bg-[#07100c] p-2.5 rounded-lg border border-emerald-800/50">
+        <div className="space-y-2.5 bg-lab-deep p-2.5 rounded-lg border border-lab-border/50">
           {!defineSlot ? (
             <>
               <div className="flex items-center justify-between">
-                <span className="text-[11px] font-bold text-emerald-300 flex items-center gap-1.5">
-                  <Grid3X3 className="w-3.5 h-3.5 text-emerald-400" />
+                <span className="text-[11px] font-bold text-lab-soft flex items-center gap-1.5">
+                  <Grid3X3 className="w-3.5 h-3.5 text-lab-ink" />
                   Define Matrix
                 </span>
-                <span className="text-[9.5px] text-emerald-600">Max 4×4</span>
+                <span className="text-[9.5px] text-lab-muted">Max 4×4</span>
               </div>
               <div className="grid grid-cols-2 gap-1.5">
                 {SLOTS.map((slot, idx) => (
@@ -694,13 +656,13 @@ export const MatrixPanel: React.FC<MatrixPanelProps> = ({
                       setDefineSlot(slot);
                       setDefineRows(null);
                     }}
-                    className="flex items-center justify-between px-2.5 py-2 rounded bg-[#0d1914] hover:bg-emerald-900/40 border border-emerald-800/60 text-emerald-100 cursor-pointer active:scale-95"
+                    className="flex items-center justify-between px-2.5 py-2 rounded bg-lab-bar hover:bg-lab-bar/40 border border-lab-border/60 text-lab-light cursor-pointer active:scale-95"
                   >
                     <span>
-                      <span className="text-emerald-500 mr-1.5">{idx + 1}:</span>
+                      <span className="text-lab-ink mr-1.5">{idx + 1}:</span>
                       <span className="font-bold">{slot}</span>
                     </span>
-                    <span className="text-[10px] text-emerald-400/80">
+                    <span className="text-[10px] text-lab-ink">
                       {renderSlotBadge(slot)}
                     </span>
                   </button>
@@ -710,13 +672,13 @@ export const MatrixPanel: React.FC<MatrixPanelProps> = ({
           ) : defineRows === null ? (
             <>
               <div className="flex items-center justify-between">
-                <span className="text-[11px] font-bold text-emerald-300">
+                <span className="text-[11px] font-bold text-lab-soft">
                   {defineSlot}: Number of Rows?
                 </span>
                 <button
                   type="button"
                   onClick={() => setDefineSlot(null)}
-                  className="text-[10px] text-emerald-500 hover:text-emerald-200 flex items-center gap-0.5 cursor-pointer"
+                  className="text-[10px] text-lab-ink hover:text-lab-soft flex items-center gap-0.5 cursor-pointer"
                 >
                   <ArrowLeft className="w-3 h-3" /> Back
                 </button>
@@ -729,8 +691,8 @@ export const MatrixPanel: React.FC<MatrixPanelProps> = ({
                     onClick={() => setDefineRows(r)}
                     className={`py-2.5 rounded font-bold text-sm border cursor-pointer active:scale-95 ${
                       bank[defineSlot].rows === r
-                        ? 'bg-emerald-500/25 border-emerald-400/70 text-emerald-100'
-                        : 'bg-[#0d1914] border-emerald-800/60 text-emerald-300 hover:bg-emerald-900/40'
+                        ? 'bg-lab-action-hover/25 border-lab-ink/70 text-lab-light'
+                        : 'bg-lab-bar border-lab-border/60 text-lab-soft hover:bg-lab-bar/40'
                     }`}
                   >
                     {r}
@@ -741,13 +703,13 @@ export const MatrixPanel: React.FC<MatrixPanelProps> = ({
           ) : (
             <>
               <div className="flex items-center justify-between">
-                <span className="text-[11px] font-bold text-emerald-300">
+                <span className="text-[11px] font-bold text-lab-soft">
                   {defineSlot} ({defineRows}×?): Number of Columns?
                 </span>
                 <button
                   type="button"
                   onClick={() => setDefineRows(null)}
-                  className="text-[10px] text-emerald-500 hover:text-emerald-200 flex items-center gap-0.5 cursor-pointer"
+                  className="text-[10px] text-lab-ink hover:text-lab-soft flex items-center gap-0.5 cursor-pointer"
                 >
                   <ArrowLeft className="w-3 h-3" /> Back
                 </button>
@@ -760,8 +722,8 @@ export const MatrixPanel: React.FC<MatrixPanelProps> = ({
                     onClick={() => finalizeDefine(defineSlot, defineRows, c)}
                     className={`py-2.5 rounded font-bold text-sm border cursor-pointer active:scale-95 ${
                       bank[defineSlot].cols === c
-                        ? 'bg-emerald-500/25 border-emerald-400/70 text-emerald-100'
-                        : 'bg-[#0d1914] border-emerald-800/60 text-emerald-300 hover:bg-emerald-900/40'
+                        ? 'bg-lab-action-hover/25 border-lab-ink/70 text-lab-light'
+                        : 'bg-lab-bar border-lab-border/60 text-lab-soft hover:bg-lab-bar/40'
                     }`}
                   >
                     {c}
@@ -771,14 +733,14 @@ export const MatrixPanel: React.FC<MatrixPanelProps> = ({
             </>
           )}
 
-          <div className="flex items-center justify-between pt-1 border-t border-emerald-900/40 text-[9.5px] text-emerald-600">
+          <div className="flex items-center justify-between pt-1 border-t border-lab-deep/40 text-[9.5px] text-lab-muted">
             <span>
               {matAns ? `MatAns: ${matAns.rows}×${matAns.cols}` : 'MatAns: empty'}
             </span>
             <button
               type="button"
               onClick={() => openCalcScreen(true)}
-              className="text-sky-400 hover:text-sky-200 font-semibold cursor-pointer"
+              className="text-lab-base hover:text-lab-soft font-semibold cursor-pointer"
             >
               AC → Calculation Screen
             </button>
@@ -788,13 +750,13 @@ export const MatrixPanel: React.FC<MatrixPanelProps> = ({
 
       {/* ========================= VIEW: EDIT PICKER ========================= */}
       {view === 'EDIT_PICK' && (
-        <div className="space-y-2 bg-[#07100c] p-2.5 rounded-lg border border-emerald-800/50">
+        <div className="space-y-2 bg-lab-deep p-2.5 rounded-lg border border-lab-border/50">
           <div className="flex items-center justify-between">
-            <span className="text-[11px] font-bold text-emerald-300 flex items-center gap-1.5">
-              <Edit3 className="w-3.5 h-3.5 text-emerald-400" />
+            <span className="text-[11px] font-bold text-lab-soft flex items-center gap-1.5">
+              <Edit3 className="w-3.5 h-3.5 text-lab-ink" />
               Edit Matrix
             </span>
-            <span className="text-[9.5px] text-emerald-600">Pick slot</span>
+            <span className="text-[9.5px] text-lab-muted">Pick slot</span>
           </div>
           <div className="grid grid-cols-2 gap-1.5">
             {SLOTS.map((slot, idx) => (
@@ -802,13 +764,13 @@ export const MatrixPanel: React.FC<MatrixPanelProps> = ({
                 key={slot}
                 type="button"
                 onClick={() => openEditor(slot)}
-                className="flex items-center justify-between px-2.5 py-2 rounded bg-[#0d1914] hover:bg-emerald-900/40 border border-emerald-800/60 text-emerald-100 cursor-pointer active:scale-95"
+                className="flex items-center justify-between px-2.5 py-2 rounded bg-lab-bar hover:bg-lab-bar/40 border border-lab-border/60 text-lab-light cursor-pointer active:scale-95"
               >
                 <span>
-                  <span className="text-emerald-500 mr-1.5">{idx + 1}:</span>
+                  <span className="text-lab-ink mr-1.5">{idx + 1}:</span>
                   <span className="font-bold">{slot}</span>
                 </span>
-                <span className="text-[10px] text-emerald-400/80">
+                <span className="text-[10px] text-lab-ink">
                   {renderSlotBadge(slot)}
                 </span>
               </button>
@@ -835,8 +797,8 @@ export const MatrixPanel: React.FC<MatrixPanelProps> = ({
                     }}
                     className={`px-1.5 py-0.5 rounded text-[10px] font-bold cursor-pointer border ${
                       isActive
-                        ? 'bg-emerald-500/25 text-emerald-100 border-emerald-400/60'
-                        : 'bg-emerald-950/60 text-emerald-500 border-emerald-900/50 hover:text-emerald-200'
+                        ? 'bg-lab-action-hover/25 text-lab-light border-lab-ink/60'
+                        : 'bg-lab-deep/60 text-lab-ink border-lab-deep/50 hover:text-lab-soft'
                     }`}
                   >
                     {slot.replace('Mat', '')}
@@ -855,8 +817,8 @@ export const MatrixPanel: React.FC<MatrixPanelProps> = ({
                 title="Copy matrix to another slot (STO)"
                 className={`px-1.5 py-0.5 rounded text-[9.5px] border cursor-pointer flex items-center gap-0.5 ${
                   stoMenuOpen
-                    ? 'bg-amber-500/25 text-amber-200 border-amber-400/60'
-                    : 'bg-emerald-950/70 text-amber-300/90 border-emerald-900/60 hover:text-amber-200'
+                    ? 'bg-lab-accent/25 text-lab-soft border-lab-accent/60'
+                    : 'bg-lab-deep/70 text-lab-soft border-lab-deep/60 hover:text-lab-soft'
                 }`}
               >
                 <Copy className="w-2.5 h-2.5" /> STO
@@ -865,7 +827,7 @@ export const MatrixPanel: React.FC<MatrixPanelProps> = ({
                 type="button"
                 onClick={() => fillIdentityOrZero(true)}
                 title="Fill Identity / Diag"
-                className="px-1.5 py-0.5 rounded text-[9.5px] bg-emerald-950/70 text-emerald-400 border border-emerald-900/60 hover:text-emerald-200 cursor-pointer"
+                className="px-1.5 py-0.5 rounded text-[9.5px] bg-lab-deep/70 text-lab-ink border border-lab-deep/60 hover:text-lab-soft cursor-pointer"
               >
                 I
               </button>
@@ -873,7 +835,7 @@ export const MatrixPanel: React.FC<MatrixPanelProps> = ({
                 type="button"
                 onClick={() => fillIdentityOrZero(false)}
                 title="Clear to zeros"
-                className="px-1.5 py-0.5 rounded text-[9.5px] bg-emerald-950/70 text-rose-400 border border-emerald-900/60 hover:text-rose-200 cursor-pointer"
+                className="px-1.5 py-0.5 rounded text-[9.5px] bg-lab-deep/70 text-lab-alpha border border-lab-deep/60 hover:text-lab-soft cursor-pointer"
               >
                 0
               </button>
@@ -881,14 +843,14 @@ export const MatrixPanel: React.FC<MatrixPanelProps> = ({
           </div>
 
           {stoMenuOpen && (
-            <div className="flex items-center gap-1 bg-amber-950/25 px-2 py-1 rounded border border-amber-600/40">
-              <span className="text-[9.5px] text-amber-300">Copy {activeSlot} →</span>
+            <div className="flex items-center gap-1 bg-lab-deep/25 px-2 py-1 rounded border border-lab-border/40">
+              <span className="text-[9.5px] text-lab-soft">Copy {activeSlot} →</span>
               {SLOTS.map((dest) => (
                 <button
                   key={dest}
                   type="button"
                   onClick={() => copyMatrixToSlot(current, dest)}
-                  className="px-1.5 py-0.5 rounded text-[9.5px] bg-amber-500/20 hover:bg-amber-500/35 text-amber-100 border border-amber-500/40 cursor-pointer font-bold"
+                  className="px-1.5 py-0.5 rounded text-[9.5px] bg-lab-accent/20 hover:bg-lab-accent/35 text-lab-light border border-lab-accent/40 cursor-pointer font-bold"
                 >
                   {dest}
                 </button>
@@ -897,9 +859,9 @@ export const MatrixPanel: React.FC<MatrixPanelProps> = ({
           )}
 
           {/* Compact dim pill strip (1-4 × 1-4) */}
-          <div className="flex items-center justify-between gap-2 bg-[#0b1612] px-2 py-1 rounded border border-emerald-900/50">
+          <div className="flex items-center justify-between gap-2 bg-lab-bar px-2 py-1 rounded border border-lab-deep/50">
             <div className="flex items-center gap-1">
-              <span className="text-[9.5px] text-emerald-500">R:</span>
+              <span className="text-[9.5px] text-lab-ink">R:</span>
               {DIMS.map((r) => (
                 <button
                   key={`r-${r}`}
@@ -907,17 +869,17 @@ export const MatrixPanel: React.FC<MatrixPanelProps> = ({
                   onClick={() => finalizeDefine(activeSlot, r, current.cols)}
                   className={`w-4.5 h-4.5 rounded text-[10px] cursor-pointer ${
                     current.rows === r
-                      ? 'bg-emerald-500/35 text-emerald-100 font-bold'
-                      : 'bg-emerald-950/60 text-emerald-500 hover:text-emerald-200'
+                      ? 'bg-lab-action-hover/35 text-lab-light font-bold'
+                      : 'bg-lab-deep/60 text-lab-ink hover:text-lab-soft'
                   }`}
                 >
                   {r}
                 </button>
               ))}
             </div>
-            <span className="text-[10px] text-emerald-700">×</span>
+            <span className="text-[10px] text-lab-muted">×</span>
             <div className="flex items-center gap-1">
-              <span className="text-[9.5px] text-emerald-500">C:</span>
+              <span className="text-[9.5px] text-lab-ink">C:</span>
               {DIMS.map((c) => (
                 <button
                   key={`c-${c}`}
@@ -925,8 +887,8 @@ export const MatrixPanel: React.FC<MatrixPanelProps> = ({
                   onClick={() => finalizeDefine(activeSlot, current.rows, c)}
                   className={`w-4.5 h-4.5 rounded text-[10px] cursor-pointer ${
                     current.cols === c
-                      ? 'bg-emerald-500/35 text-emerald-100 font-bold'
-                      : 'bg-emerald-950/60 text-emerald-500 hover:text-emerald-200'
+                      ? 'bg-lab-action-hover/35 text-lab-light font-bold'
+                      : 'bg-lab-deep/60 text-lab-ink hover:text-lab-soft'
                   }`}
                 >
                   {c}
@@ -935,16 +897,16 @@ export const MatrixPanel: React.FC<MatrixPanelProps> = ({
             </div>
           </div>
 
-          <div className="text-[9.5px] text-emerald-500/80 flex items-center justify-between">
+          <div className="text-[9.5px] text-lab-ink flex items-center justify-between">
             <span>
               {activeSlot}= ({current.rows}×{current.cols}) · {isComplexMode ? 'Real / a+bi / r∠θ' : 'Real or a+bi / r∠θ'} ({angleUnit})
             </span>
           </div>
 
           {/* Bracketed Matrix Grid */}
-          <div className="bg-[#07100c] p-2 rounded-lg border border-emerald-800/50 overflow-x-auto">
+          <div className="bg-lab-deep p-2 rounded-lg border border-lab-border/50 overflow-x-auto">
             <div className="inline-flex items-stretch min-w-full">
-              <div className="w-2 border-l-2 border-t-2 border-b-2 border-emerald-500/70 rounded-l-sm mr-1 shrink-0" />
+              <div className="w-2 border-l-2 border-t-2 border-b-2 border-lab-ink/70 rounded-l-sm mr-1 shrink-0" />
               <div
                 className="grid gap-1 flex-1"
                 style={{ gridTemplateColumns: `repeat(${current.cols}, minmax(44px, 1fr))` }}
@@ -962,19 +924,19 @@ export const MatrixPanel: React.FC<MatrixPanelProps> = ({
                       onChange={(e) => updateCell(r, c, e.target.value)}
                       onKeyDown={(e) => handleCellKeyDown(e, r, c)}
                       onFocus={(e) => e.target.select()}
-                      className="w-full px-1 py-1 text-center text-[11px] rounded bg-[#0c1813] border border-emerald-800/60 text-emerald-100 outline-none focus:border-emerald-400"
+                      className="w-full px-1 py-1 text-center text-[11px] rounded bg-lab-bar border border-lab-border/60 text-lab-light outline-none focus:border-lab-ink"
                     />
                   ))
                 )}
               </div>
-              <div className="w-2 border-r-2 border-t-2 border-b-2 border-emerald-500/70 rounded-r-sm ml-1 shrink-0" />
+              <div className="w-2 border-r-2 border-t-2 border-b-2 border-lab-ink/70 rounded-r-sm ml-1 shrink-0" />
             </div>
           </div>
 
           <button
             type="button"
             onClick={() => openCalcScreen(true)}
-            className="w-full py-1.5 rounded bg-sky-600/25 hover:bg-sky-600/40 border border-sky-400/50 text-sky-100 font-bold text-[10.5px] cursor-pointer"
+            className="w-full py-1.5 rounded bg-lab-base/25 hover:bg-lab-base/40 border border-lab-base/50 text-lab-light font-bold text-[10.5px] cursor-pointer"
           >
             AC → Switch to Matrix Calculation Screen
           </button>
@@ -985,8 +947,8 @@ export const MatrixPanel: React.FC<MatrixPanelProps> = ({
       {view === 'CALC' && (
         <div className="space-y-2">
           {/* Expression Input Row */}
-          <div className="bg-[#07100c] p-2 rounded-lg border border-emerald-800/60 space-y-1.5">
-            <div className="flex items-center justify-between text-[9.5px] text-emerald-500">
+          <div className="bg-lab-deep p-2 rounded-lg border border-lab-border/60 space-y-1.5">
+            <div className="flex items-center justify-between text-[9.5px] text-lab-ink">
               <span>Matrix Calculation ({angleUnit})</span>
               <span>{matAns ? `MatAns: ${matAns.rows}×${matAns.cols}` : 'MatAns: —'}</span>
             </div>
@@ -1006,7 +968,7 @@ export const MatrixPanel: React.FC<MatrixPanelProps> = ({
                   }
                 }}
                 placeholder="e.g. MatA × MatB, Det(MatA), MatA⁻¹"
-                className="flex-1 min-w-0 px-2 py-1.5 rounded bg-[#0c1914] border border-emerald-700/60 text-emerald-100 text-xs font-mono outline-none focus:border-emerald-400"
+                className="flex-1 min-w-0 px-2 py-1.5 rounded bg-lab-bar border border-lab-border/60 text-lab-light text-xs font-mono outline-none placeholder:text-lab-muted focus:border-lab-ink"
               />
               {expr && (
                 <button
@@ -1017,7 +979,7 @@ export const MatrixPanel: React.FC<MatrixPanelProps> = ({
                     exprInputRef.current?.focus();
                   }}
                   title="Clear expression"
-                  className="p-1.5 rounded bg-emerald-950/70 hover:bg-rose-950/60 text-rose-400 border border-emerald-900/60 cursor-pointer"
+                  className="p-1.5 rounded bg-lab-deep/70 hover:bg-lab-deep/60 text-lab-alpha border border-lab-deep/60 cursor-pointer"
                 >
                   <Trash2 className="w-3.5 h-3.5" />
                 </button>
@@ -1026,7 +988,7 @@ export const MatrixPanel: React.FC<MatrixPanelProps> = ({
                 type="button"
                 onClick={evaluateCalc}
                 title="Evaluate (=)"
-                className="px-2.5 py-1.5 rounded bg-emerald-600/80 hover:bg-emerald-500 text-white font-bold text-xs cursor-pointer flex items-center gap-1 shrink-0"
+                className="px-2.5 py-1.5 rounded bg-lab-action/80 hover:bg-lab-action-hover text-lab-light font-bold text-xs cursor-pointer flex items-center gap-1 shrink-0"
               >
                 <Play className="w-3 h-3" /> =
               </button>
@@ -1040,7 +1002,7 @@ export const MatrixPanel: React.FC<MatrixPanelProps> = ({
                 key={slot}
                 type="button"
                 onClick={() => insertCalcToken(slot)}
-                className="px-1.5 py-0.5 rounded bg-emerald-900/45 hover:bg-emerald-800/60 text-emerald-200 border border-emerald-700/45 text-[10px] cursor-pointer"
+                className="px-1.5 py-0.5 rounded bg-lab-bar/45 hover:bg-lab-frame/60 text-lab-soft border border-lab-border/45 text-[10px] cursor-pointer"
               >
                 {slot}
               </button>
@@ -1048,7 +1010,7 @@ export const MatrixPanel: React.FC<MatrixPanelProps> = ({
             <button
               type="button"
               onClick={() => insertCalcToken('MatAns')}
-              className="px-1.5 py-0.5 rounded bg-sky-900/40 hover:bg-sky-800/60 text-sky-200 border border-sky-700/45 text-[10px] cursor-pointer"
+              className="px-1.5 py-0.5 rounded bg-lab-bar/40 hover:bg-lab-frame/60 text-lab-soft border border-lab-border/45 text-[10px] cursor-pointer"
             >
               MatAns
             </button>
@@ -1066,7 +1028,7 @@ export const MatrixPanel: React.FC<MatrixPanelProps> = ({
                 key={label}
                 type="button"
                 onClick={() => insertCalcToken(tok)}
-                className="px-1.5 py-0.5 rounded bg-[#11221b] hover:bg-emerald-800/50 text-teal-200 border border-emerald-800/55 text-[10px] cursor-pointer"
+                className="px-1.5 py-0.5 rounded bg-lab-bar hover:bg-lab-frame/50 text-lab-soft border border-lab-border/55 text-[10px] cursor-pointer"
               >
                 {label}
               </button>
@@ -1074,22 +1036,22 @@ export const MatrixPanel: React.FC<MatrixPanelProps> = ({
           </div>
 
           {error && (
-            <div className="px-2 py-1.5 rounded bg-rose-950/35 border border-rose-700/50 text-rose-300 text-[10.5px]">
+            <div className="px-2 py-1.5 rounded bg-lab-deep/35 border border-lab-border/50 text-lab-soft text-[10.5px]">
               {error}
             </div>
           )}
 
           {/* Scalar Result (Det, scalar arithmetic, Abs(scalar)) */}
           {calcResult?.kind === 'scalar' && (
-            <div className="p-2 rounded bg-[#07100c] border border-emerald-800/50 space-y-1">
-              <div className="text-[10px] text-emerald-500">{lastExprLabel} =</div>
+            <div className="p-2 rounded bg-lab-deep border border-lab-border/50 space-y-1">
+              <div className="text-[10px] text-lab-ink">{lastExprLabel} =</div>
               <div className="grid grid-cols-2 gap-1.5 text-[11px]">
-                <div className="px-2 py-1 rounded bg-emerald-950/40 border border-emerald-800/40 text-emerald-100 font-semibold overflow-x-auto whitespace-nowrap">
-                  <span className="block text-[8.5px] text-emerald-500 font-normal uppercase">Rect</span>
+                <div className="px-2 py-1 rounded bg-lab-deep/40 border border-lab-border/40 text-lab-light font-semibold overflow-x-auto whitespace-nowrap">
+                  <span className="block text-[8.5px] text-lab-ink font-normal uppercase">Rect</span>
                   {calcResult.cell.rect}
                 </div>
-                <div className="px-2 py-1 rounded bg-violet-950/30 border border-violet-700/40 text-violet-200 font-semibold overflow-x-auto whitespace-nowrap">
-                  <span className="block text-[8.5px] text-violet-400 font-normal uppercase">Polar</span>
+                <div className="px-2 py-1 rounded bg-lab-deep/30 border border-lab-border/40 text-lab-soft font-semibold overflow-x-auto whitespace-nowrap">
+                  <span className="block text-[8.5px] text-lab-imag font-normal uppercase">Polar</span>
                   {calcResult.cell.polar}
                 </div>
               </div>
@@ -1098,30 +1060,30 @@ export const MatrixPanel: React.FC<MatrixPanelProps> = ({
 
           {/* Matrix Result (MatAns= screen with bracketed grid + STO copy) */}
           {calcResult?.kind === 'matrix' && (
-            <div className="p-2 rounded bg-[#07100c] border border-emerald-700/60 space-y-1.5">
+            <div className="p-2 rounded bg-lab-deep border border-lab-border/60 space-y-1.5">
               <div className="flex items-center justify-between gap-2">
-                <span className="text-[10px] text-emerald-400 font-bold truncate">
+                <span className="text-[10px] text-lab-ink font-bold truncate">
                   MatAns= ({calcResult.rows}×{calcResult.cols})
-                  <span className="ml-1 font-normal text-emerald-600">{lastExprLabel}</span>
+                  <span className="ml-1 font-normal text-lab-muted">{lastExprLabel}</span>
                 </span>
                 <button
                   type="button"
                   onClick={() => setStoMenuOpen((v) => !v)}
-                  className="px-1.5 py-0.5 rounded text-[9px] bg-amber-950/50 text-amber-300 border border-amber-700/50 hover:bg-amber-900/50 cursor-pointer flex items-center gap-0.5 shrink-0"
+                  className="px-1.5 py-0.5 rounded text-[9px] bg-lab-deep/50 text-lab-soft border border-lab-border/50 hover:bg-lab-bar/50 cursor-pointer flex items-center gap-0.5 shrink-0"
                 >
                   <Copy className="w-2.5 h-2.5" /> STO
                 </button>
               </div>
 
               {stoMenuOpen && (
-                <div className="flex items-center gap-1 bg-amber-950/25 px-2 py-1 rounded border border-amber-600/40">
-                  <span className="text-[9.5px] text-amber-300">MatAns →</span>
+                <div className="flex items-center gap-1 bg-lab-deep/25 px-2 py-1 rounded border border-lab-border/40">
+                  <span className="text-[9.5px] text-lab-soft">MatAns →</span>
                   {SLOTS.map((dest) => (
                     <button
                       key={dest}
                       type="button"
                       onClick={() => copyMatrixToSlot(calcResult.stored, dest)}
-                      className="px-1.5 py-0.5 rounded text-[9.5px] bg-amber-500/20 hover:bg-amber-500/35 text-amber-100 border border-amber-500/40 cursor-pointer font-bold"
+                      className="px-1.5 py-0.5 rounded text-[9.5px] bg-lab-accent/20 hover:bg-lab-accent/35 text-lab-light border border-lab-accent/40 cursor-pointer font-bold"
                     >
                       {dest}
                     </button>
@@ -1131,20 +1093,20 @@ export const MatrixPanel: React.FC<MatrixPanelProps> = ({
 
               <div className="overflow-x-auto">
                 <div className="inline-flex items-stretch min-w-full">
-                  <div className="w-2 border-l-2 border-t-2 border-b-2 border-emerald-400/70 rounded-l-sm mr-1 shrink-0" />
+                  <div className="w-2 border-l-2 border-t-2 border-b-2 border-lab-ink/70 rounded-l-sm mr-1 shrink-0" />
                   <div className="space-y-1 flex-1">
                     {calcResult.grid.map((row, r) => (
                       <div key={r} className="flex gap-1">
                         {row.map((cell, c) => (
                           <div
                             key={c}
-                            className="flex-1 min-w-[52px] px-1 py-1 rounded bg-emerald-950/50 border border-emerald-900/50 text-center"
+                            className="flex-1 min-w-[52px] px-1 py-1 rounded bg-lab-deep/50 border border-lab-deep/50 text-center"
                           >
-                            <div className="text-emerald-100 text-[10.5px] font-semibold whitespace-nowrap">
+                            <div className="text-lab-light text-[10.5px] font-semibold whitespace-nowrap">
                               {cell.rect}
                             </div>
                             {(isComplexMode || calcResult.hasComplex || cell.isComplex) && (
-                              <div className="text-violet-300 text-[9px] whitespace-nowrap">
+                              <div className="text-lab-soft text-[9px] whitespace-nowrap">
                                 {cell.polar}
                               </div>
                             )}
@@ -1153,10 +1115,10 @@ export const MatrixPanel: React.FC<MatrixPanelProps> = ({
                       </div>
                     ))}
                   </div>
-                  <div className="w-2 border-r-2 border-t-2 border-b-2 border-emerald-400/70 rounded-r-sm ml-1 shrink-0" />
+                  <div className="w-2 border-r-2 border-t-2 border-b-2 border-lab-ink/70 rounded-r-sm ml-1 shrink-0" />
                 </div>
               </div>
-              <div className="text-[9px] text-emerald-600/90">
+              <div className="text-[9px] text-lab-muted">
                 Saved to MatAns · press +, −, ×, ÷, ⁻¹, ², ³ to chain
               </div>
             </div>
@@ -1168,17 +1130,17 @@ export const MatrixPanel: React.FC<MatrixPanelProps> = ({
       {view === 'SOLVE' && (
         <div className="space-y-2">
           <div className="flex items-center justify-between">
-            <span className="text-[11px] font-bold text-violet-300">
+            <span className="text-[11px] font-bold text-lab-soft">
               {isComplexMode ? 'Complex Matrix / Phasor Solver' : 'Linear Solver (Ax = b)'}
             </span>
-            <span className="text-[9.5px] text-emerald-500">
+            <span className="text-[9.5px] text-lab-ink">
               {angleUnit} · MatAns {matAns ? `${matAns.rows}×${matAns.cols}` : '—'}
             </span>
           </div>
 
           {/* Choose coefficient matrix A */}
           <div className="flex items-center gap-1 flex-wrap">
-            <span className="text-[9.5px] text-emerald-500">A =</span>
+            <span className="text-[9.5px] text-lab-ink">A =</span>
             {([...SLOTS, ...(matAns ? (['MatAns'] as const) : [])] as MatrixVarName[]).map((slot) => {
               const m = slot === 'MatAns' ? matAns : bank[slot];
               return (
@@ -1193,8 +1155,8 @@ export const MatrixPanel: React.FC<MatrixPanelProps> = ({
                   }}
                   className={`px-1.5 py-0.5 rounded text-[9.5px] border cursor-pointer ${
                     solveSlot === slot
-                      ? 'bg-violet-500/25 text-violet-100 border-violet-400/60 font-bold'
-                      : 'bg-emerald-950/60 text-emerald-500 border-emerald-900/50 hover:text-emerald-200'
+                      ? 'bg-lab-imag/25 text-lab-light border-lab-imag/60 font-bold'
+                      : 'bg-lab-deep/60 text-lab-ink border-lab-deep/50 hover:text-lab-soft'
                   }`}
                 >
                   {slot}
@@ -1208,7 +1170,7 @@ export const MatrixPanel: React.FC<MatrixPanelProps> = ({
             <div className="space-y-1.5">
               <div className="flex items-center justify-between gap-1 flex-wrap">
                 <div className="flex items-center gap-1">
-                  <span className="text-[9.5px] text-emerald-500">Size:</span>
+                  <span className="text-[9.5px] text-lab-ink">Size:</span>
                   {([2, 3, 4] as const).map((n) => (
                     <button
                       key={n}
@@ -1217,8 +1179,8 @@ export const MatrixPanel: React.FC<MatrixPanelProps> = ({
                       onClick={() => resizeSolverMatrix(n)}
                       className={`px-1.5 py-0.5 rounded text-[9.5px] border cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed ${
                         solveMat.rows === n && solveMat.cols === n
-                          ? 'bg-sky-500/25 text-sky-100 border-sky-400/60 font-bold'
-                          : 'bg-emerald-950/60 text-emerald-500 border-emerald-900/50 hover:text-emerald-200'
+                          ? 'bg-lab-base/25 text-lab-light border-lab-base/60 font-bold'
+                          : 'bg-lab-deep/60 text-lab-ink border-lab-deep/50 hover:text-lab-soft'
                       }`}
                     >
                       {n}×{n}
@@ -1231,7 +1193,7 @@ export const MatrixPanel: React.FC<MatrixPanelProps> = ({
                       type="button"
                       onClick={() => fillSolverMatrix(true)}
                       title="Fill identity"
-                      className="px-1.5 py-0.5 rounded text-[9.5px] bg-emerald-950/70 text-emerald-400 border border-emerald-900/60 hover:text-emerald-200 cursor-pointer"
+                      className="px-1.5 py-0.5 rounded text-[9.5px] bg-lab-deep/70 text-lab-ink border border-lab-deep/60 hover:text-lab-soft cursor-pointer"
                     >
                       I
                     </button>
@@ -1239,14 +1201,14 @@ export const MatrixPanel: React.FC<MatrixPanelProps> = ({
                       type="button"
                       onClick={() => fillSolverMatrix(false)}
                       title="Fill zeros"
-                      className="px-1.5 py-0.5 rounded text-[9.5px] bg-emerald-950/70 text-rose-400 border border-emerald-900/60 hover:text-rose-200 cursor-pointer"
+                      className="px-1.5 py-0.5 rounded text-[9.5px] bg-lab-deep/70 text-lab-alpha border border-lab-deep/60 hover:text-lab-soft cursor-pointer"
                     >
                       0
                     </button>
                     <button
                       type="button"
                       onClick={() => openEditor(solveSlot)}
-                      className="px-1.5 py-0.5 rounded text-[9.5px] bg-emerald-950/70 text-emerald-300 border border-emerald-800/60 hover:bg-emerald-900/60 cursor-pointer"
+                      className="px-1.5 py-0.5 rounded text-[9.5px] bg-lab-deep/70 text-lab-soft border border-lab-border/60 hover:bg-lab-bar/60 cursor-pointer"
                     >
                       Full Edit
                     </button>
@@ -1254,13 +1216,13 @@ export const MatrixPanel: React.FC<MatrixPanelProps> = ({
                 )}
               </div>
 
-              <div className="flex items-stretch gap-2 bg-[#07100c] p-2 rounded-lg border border-emerald-800/50 overflow-x-auto">
+              <div className="flex items-stretch gap-2 bg-lab-deep p-2 rounded-lg border border-lab-border/50 overflow-x-auto">
                 <div className="flex-1 min-w-0">
-                  <div className="text-[9.5px] text-emerald-500 mb-0.5">
+                  <div className="text-[9.5px] text-lab-ink mb-0.5">
                     {solveSlot} ({solveMat.rows}×{solveMat.cols})
                   </div>
                   <div className="inline-flex items-stretch min-w-full">
-                    <div className="w-1.5 border-l-2 border-t-2 border-b-2 border-emerald-500/70 rounded-l-sm mr-1 shrink-0" />
+                    <div className="w-1.5 border-l-2 border-t-2 border-b-2 border-lab-ink/70 rounded-l-sm mr-1 shrink-0" />
                     <div
                       className="grid gap-1 flex-1"
                       style={{ gridTemplateColumns: `repeat(${solveMat.cols}, minmax(38px, 1fr))` }}
@@ -1280,21 +1242,21 @@ export const MatrixPanel: React.FC<MatrixPanelProps> = ({
                                 runSolverOp('SOLVE');
                               }
                             }}
-                            className="w-full px-1 py-1 text-center text-[10.5px] rounded bg-[#0c1914] border border-emerald-800/60 text-emerald-100 outline-none focus:border-emerald-400"
+                            className="w-full px-1 py-1 text-center text-[10.5px] rounded bg-lab-bar border border-lab-border/60 text-lab-light outline-none focus:border-lab-ink"
                           />
                         ))
                       )}
                     </div>
-                    <div className="w-1.5 border-r-2 border-t-2 border-b-2 border-emerald-500/70 rounded-r-sm ml-1 shrink-0" />
+                    <div className="w-1.5 border-r-2 border-t-2 border-b-2 border-lab-ink/70 rounded-r-sm ml-1 shrink-0" />
                   </div>
                 </div>
 
                 <div className="w-[84px] shrink-0">
-                  <div className="text-[9.5px] text-violet-400 mb-0.5 text-center">
+                  <div className="text-[9.5px] text-lab-imag mb-0.5 text-center">
                     b ({solveMat.rows}×1)
                   </div>
                   <div className="inline-flex items-stretch min-w-full">
-                    <div className="w-1.5 border-l-2 border-t-2 border-b-2 border-violet-500/70 rounded-l-sm mr-1 shrink-0" />
+                    <div className="w-1.5 border-l-2 border-t-2 border-b-2 border-lab-imag/70 rounded-l-sm mr-1 shrink-0" />
                     <div className="grid gap-1 flex-1">
                       {rhsVec.slice(0, solveMat.rows).map((val, r) => (
                         <input
@@ -1311,15 +1273,15 @@ export const MatrixPanel: React.FC<MatrixPanelProps> = ({
                               runSolverOp('SOLVE');
                             }
                           }}
-                          className="w-full px-1 py-1 text-center text-[10.5px] rounded bg-[#0c1914] border border-violet-700/60 text-violet-100 outline-none focus:border-violet-400"
+                          className="w-full px-1 py-1 text-center text-[10.5px] rounded bg-lab-bar border border-lab-border/60 text-lab-light outline-none focus:border-lab-imag"
                         />
                       ))}
                     </div>
-                    <div className="w-1.5 border-r-2 border-t-2 border-b-2 border-violet-500/70 rounded-r-sm ml-1 shrink-0" />
+                    <div className="w-1.5 border-r-2 border-t-2 border-b-2 border-lab-imag/70 rounded-r-sm ml-1 shrink-0" />
                   </div>
                 </div>
               </div>
-              <div className="text-[9px] text-emerald-600/90">
+              <div className="text-[9px] text-lab-muted">
                 Cells: real, 3+4i, 3+j4, 10∠-30, 10&lt;30° ({angleUnit})
               </div>
             </div>
@@ -1328,10 +1290,10 @@ export const MatrixPanel: React.FC<MatrixPanelProps> = ({
           {/* mathjs actions */}
           <div className="flex flex-wrap gap-1">
             {([
-              ['SOLVE', 'Solve Ax=b', 'bg-emerald-600/80 hover:bg-emerald-500 text-white'],
-              ['DET', 'Det(A)', 'bg-teal-900/50 hover:bg-teal-800/60 text-teal-100 border border-teal-700/50'],
-              ['INV', 'Inv(A)', 'bg-teal-900/50 hover:bg-teal-800/60 text-teal-100 border border-teal-700/50'],
-              ['TRN', 'Transpose', 'bg-teal-900/50 hover:bg-teal-800/60 text-teal-100 border border-teal-700/50'],
+              ['SOLVE', 'Solve Ax=b', 'bg-lab-action/80 hover:bg-lab-action-hover text-lab-light'],
+              ['DET', 'Det(A)', 'bg-lab-bar/50 hover:bg-lab-frame/60 text-lab-light border border-lab-border/50'],
+              ['INV', 'Inv(A)', 'bg-lab-bar/50 hover:bg-lab-frame/60 text-lab-light border border-lab-border/50'],
+              ['TRN', 'Transpose', 'bg-lab-bar/50 hover:bg-lab-frame/60 text-lab-light border border-lab-border/50'],
             ] as [SolverOp, string, string][]).map(([op, label, cls]) => (
               <button
                 key={op}
@@ -1347,44 +1309,44 @@ export const MatrixPanel: React.FC<MatrixPanelProps> = ({
               disabled={!solverResult}
               onClick={copySolverResultToMatAns}
               title="Copy displayed result to MatAns"
-              className="flex items-center gap-0.5 px-2 py-1 rounded text-[10px] font-bold bg-sky-900/50 hover:bg-sky-800/60 text-sky-100 border border-sky-700/50 cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed"
+              className="flex items-center gap-0.5 px-2 py-1 rounded text-[10px] font-bold bg-lab-bar/50 hover:bg-lab-frame/60 text-lab-light border border-lab-border/50 cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed"
             >
               <Copy className="w-2.5 h-2.5" /> MatAns
             </button>
           </div>
 
           {error && (
-            <div className="px-2 py-1.5 rounded bg-rose-950/35 border border-rose-700/50 text-rose-300 text-[10.5px]">
+            <div className="px-2 py-1.5 rounded bg-lab-deep/35 border border-lab-border/50 text-lab-soft text-[10.5px]">
               {error}
             </div>
           )}
           {copiedToMatAns && !error && (
-            <div className="px-2 py-1 rounded bg-sky-950/35 border border-sky-700/40 text-sky-300 text-[10px]">
+            <div className="px-2 py-1 rounded bg-lab-deep/35 border border-lab-border/40 text-lab-soft text-[10px]">
               Copied to MatAns ({solverResult?.stored.rows}×{solverResult?.stored.cols})
             </div>
           )}
 
           {/* Solution x: Rectangular + Polar side-by-side for every element */}
           {solverResult?.op === 'SOLVE' && solverResult.vector && (
-            <div className="p-2 rounded bg-[#07100c] border border-emerald-800/50 space-y-1">
-              <div className="text-[10px] text-emerald-400 font-bold">
+            <div className="p-2 rounded bg-lab-deep border border-lab-border/50 space-y-1">
+              <div className="text-[10px] text-lab-ink font-bold">
                 Solution x ({solverResult.label})
               </div>
               <div className="grid grid-cols-[24px_1fr_1fr] gap-1.5 text-[9px] uppercase tracking-wide">
                 <span />
-                <span className="text-emerald-500/90">Rectangular (a + bi)</span>
-                <span className="text-violet-400/90">Polar (r ∠ θ{angleUnit === 'DEG' ? '°' : ' rad'})</span>
+                <span className="text-lab-ink">Rectangular (a + bi)</span>
+                <span className="text-lab-imag">Polar (r ∠ θ{angleUnit === 'DEG' ? '°' : ' rad'})</span>
               </div>
               {solverResult.vector.map((entry, idx) => (
                 <div
                   key={idx}
                   className="grid grid-cols-[24px_1fr_1fr] items-center gap-1.5 text-[10.5px]"
                 >
-                  <span className="text-emerald-400 font-bold">{SUBSCRIPTS[idx] ?? `x${idx + 1}`}</span>
-                  <div className="px-1.5 py-0.5 rounded bg-emerald-950/40 border border-emerald-800/40 text-emerald-100 truncate">
+                  <span className="text-lab-ink font-bold">{SUBSCRIPTS[idx] ?? `x${idx + 1}`}</span>
+                  <div className="px-1.5 py-0.5 rounded bg-lab-deep/40 border border-lab-border/40 text-lab-light truncate">
                     {entry.rect}
                   </div>
-                  <div className="px-1.5 py-0.5 rounded bg-violet-950/30 border border-violet-700/40 text-violet-200 truncate">
+                  <div className="px-1.5 py-0.5 rounded bg-lab-deep/30 border border-lab-border/40 text-lab-soft truncate">
                     {entry.polar}
                   </div>
                 </div>
@@ -1394,15 +1356,15 @@ export const MatrixPanel: React.FC<MatrixPanelProps> = ({
 
           {/* Determinant scalar: Rectangular + Polar */}
           {solverResult?.op === 'DET' && solverResult.cell && (
-            <div className="p-2 rounded bg-[#07100c] border border-emerald-800/50 space-y-1">
-              <div className="text-[10px] text-emerald-400 font-bold">{solverResult.label} =</div>
+            <div className="p-2 rounded bg-lab-deep border border-lab-border/50 space-y-1">
+              <div className="text-[10px] text-lab-ink font-bold">{solverResult.label} =</div>
               <div className="grid grid-cols-2 gap-1.5 text-[11px]">
-                <div className="px-2 py-1 rounded bg-emerald-950/40 border border-emerald-800/40 text-emerald-100 font-semibold overflow-x-auto whitespace-nowrap">
-                  <span className="block text-[8.5px] text-emerald-500 font-normal uppercase">Rect</span>
+                <div className="px-2 py-1 rounded bg-lab-deep/40 border border-lab-border/40 text-lab-light font-semibold overflow-x-auto whitespace-nowrap">
+                  <span className="block text-[8.5px] text-lab-ink font-normal uppercase">Rect</span>
                   {solverResult.cell.rect}
                 </div>
-                <div className="px-2 py-1 rounded bg-violet-950/30 border border-violet-700/40 text-violet-200 font-semibold overflow-x-auto whitespace-nowrap">
-                  <span className="block text-[8.5px] text-violet-400 font-normal uppercase">Polar</span>
+                <div className="px-2 py-1 rounded bg-lab-deep/30 border border-lab-border/40 text-lab-soft font-semibold overflow-x-auto whitespace-nowrap">
+                  <span className="block text-[8.5px] text-lab-imag font-normal uppercase">Polar</span>
                   {solverResult.cell.polar}
                 </div>
               </div>
@@ -1411,23 +1373,23 @@ export const MatrixPanel: React.FC<MatrixPanelProps> = ({
 
           {/* Inverse / Transpose matrix: Rect + Polar per cell */}
           {(solverResult?.op === 'INV' || solverResult?.op === 'TRN') && solverResult.grid && (
-            <div className="p-2 rounded bg-[#07100c] border border-emerald-800/50 space-y-1.5">
-              <div className="text-[10px] text-emerald-400 font-bold">{solverResult.label} =</div>
+            <div className="p-2 rounded bg-lab-deep border border-lab-border/50 space-y-1.5">
+              <div className="text-[10px] text-lab-ink font-bold">{solverResult.label} =</div>
               <div className="overflow-x-auto">
                 <div className="inline-flex items-stretch min-w-full">
-                  <div className="w-1.5 border-l-2 border-t-2 border-b-2 border-emerald-400/70 rounded-l-sm mr-1 shrink-0" />
+                  <div className="w-1.5 border-l-2 border-t-2 border-b-2 border-lab-ink/70 rounded-l-sm mr-1 shrink-0" />
                   <div className="space-y-1 flex-1">
                     {solverResult.grid.map((row, r) => (
                       <div key={r} className="flex gap-1">
                         {row.map((cell, c) => (
                           <div
                             key={c}
-                            className="flex-1 min-w-[54px] px-1 py-1 rounded bg-emerald-950/50 border border-emerald-900/50 text-center"
+                            className="flex-1 min-w-[54px] px-1 py-1 rounded bg-lab-deep/50 border border-lab-deep/50 text-center"
                           >
-                            <div className="text-emerald-100 text-[10.5px] font-semibold whitespace-nowrap">
+                            <div className="text-lab-light text-[10.5px] font-semibold whitespace-nowrap">
                               {cell.rect}
                             </div>
-                            <div className="text-violet-300 text-[9px] whitespace-nowrap">
+                            <div className="text-lab-soft text-[9px] whitespace-nowrap">
                               {cell.polar}
                             </div>
                           </div>
@@ -1435,7 +1397,7 @@ export const MatrixPanel: React.FC<MatrixPanelProps> = ({
                       </div>
                     ))}
                   </div>
-                  <div className="w-1.5 border-r-2 border-t-2 border-b-2 border-emerald-400/70 rounded-r-sm ml-1 shrink-0" />
+                  <div className="w-1.5 border-r-2 border-t-2 border-b-2 border-lab-ink/70 rounded-r-sm ml-1 shrink-0" />
                 </div>
               </div>
             </div>

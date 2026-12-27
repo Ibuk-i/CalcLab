@@ -13,11 +13,11 @@ export const EquationPanel: React.FC<{ angleUnit: AngleUnit }> = ({ angleUnit })
   const [tab, setTab] = useState<'SIMUL' | 'POLY'>('SIMUL');
   const [unknowns, setUnknowns] = useState(2);
   const [simulGrid, setSimulGrid] = useState<string[][]>([
-    ['2', '1', '5'],
-    ['1', '-1', '1'],
+    ['', '', ''],
+    ['', '', ''],
   ]);
   const [polyDeg, setPolyDeg] = useState(2);
-  const [polyCoeffs, setPolyCoeffs] = useState<string[]>(['1', '2', '5', '0', '0']);
+  const [polyCoeffs, setPolyCoeffs] = useState<string[]>(['', '', '', '', '']);
   const [simulRes, setSimulRes] = useState<string[] | null>(null);
   const [polyRes, setPolyRes] = useState<{ rect: string; polar: string; isComplex: boolean }[] | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -25,9 +25,7 @@ export const EquationPanel: React.FC<{ angleUnit: AngleUnit }> = ({ angleUnit })
   const changeUnknowns = (n: number) => {
     setUnknowns(n);
     setSimulGrid(
-      Array.from({ length: n }, (_, r) =>
-        Array.from({ length: n + 1 }, (_, c) => (c === n ? '1' : r === c ? '1' : '0'))
-      )
+      Array.from({ length: n }, () => Array.from({ length: n + 1 }, () => ''))
     );
     setSimulRes(null);
     setError(null);
@@ -64,7 +62,7 @@ export const EquationPanel: React.FC<{ angleUnit: AngleUnit }> = ({ angleUnit })
             type="button"
             onClick={() => setTab('SIMUL')}
             className={`px-2 py-0.5 rounded cursor-pointer ${
-              tab === 'SIMUL' ? 'bg-emerald-500/25 text-emerald-200 border border-emerald-400/50' : 'bg-emerald-950/60 text-emerald-500'
+              tab === 'SIMUL' ? 'bg-lab-action-hover/25 text-lab-soft border border-lab-ink/50' : 'bg-lab-deep/60 text-lab-ink'
             }`}
           >
             Simul Linear
@@ -73,7 +71,7 @@ export const EquationPanel: React.FC<{ angleUnit: AngleUnit }> = ({ angleUnit })
             type="button"
             onClick={() => setTab('POLY')}
             className={`px-2 py-0.5 rounded cursor-pointer ${
-              tab === 'POLY' ? 'bg-emerald-500/25 text-emerald-200 border border-emerald-400/50' : 'bg-emerald-950/60 text-emerald-500'
+              tab === 'POLY' ? 'bg-lab-action-hover/25 text-lab-soft border border-lab-ink/50' : 'bg-lab-deep/60 text-lab-ink'
             }`}
           >
             Polynomial
@@ -88,7 +86,7 @@ export const EquationPanel: React.FC<{ angleUnit: AngleUnit }> = ({ angleUnit })
                 type="button"
                 onClick={() => changeUnknowns(n)}
                 className={`px-1.5 py-0.5 rounded text-[10px] cursor-pointer ${
-                  unknowns === n ? 'bg-emerald-600/40 text-emerald-100' : 'bg-emerald-950/60 text-emerald-500'
+                  unknowns === n ? 'bg-lab-action/40 text-lab-light' : 'bg-lab-deep/60 text-lab-ink'
                 }`}
               >
                 {n}×{n}
@@ -106,7 +104,7 @@ export const EquationPanel: React.FC<{ angleUnit: AngleUnit }> = ({ angleUnit })
                   setPolyRes(null);
                 }}
                 className={`px-1.5 py-0.5 rounded text-[10px] cursor-pointer ${
-                  polyDeg === d ? 'bg-emerald-600/40 text-emerald-100' : 'bg-emerald-950/60 text-emerald-500'
+                  polyDeg === d ? 'bg-lab-action/40 text-lab-light' : 'bg-lab-deep/60 text-lab-ink'
                 }`}
               >
                 deg {d}
@@ -123,7 +121,7 @@ export const EquationPanel: React.FC<{ angleUnit: AngleUnit }> = ({ angleUnit })
               <div key={r} className="flex items-center gap-1">
                 {row.map((cell, c) => (
                   <React.Fragment key={c}>
-                    {c === unknowns && <span className="text-emerald-500">=</span>}
+                    {c === unknowns && <span className="text-lab-ink">=</span>}
                     <input
                       type="text"
                       value={cell}
@@ -132,9 +130,10 @@ export const EquationPanel: React.FC<{ angleUnit: AngleUnit }> = ({ angleUnit })
                           prev.map((rw, ri) => (ri === r ? rw.map((cl, ci) => (ci === c ? e.target.value : cl)) : rw))
                         )
                       }
-                      className="flex-1 min-w-0 px-1 py-1 text-center rounded bg-[#07100c] border border-emerald-800/60 text-emerald-100 outline-none"
+                      placeholder="0"
+                      className="flex-1 min-w-0 px-1 py-1 text-center rounded bg-lab-deep border border-lab-border/60 text-lab-light outline-none placeholder:text-lab-muted"
                     />
-                    {c < unknowns && <span className="text-emerald-600 text-[10px]">{vars[c]}</span>}
+                    {c < unknowns && <span className="text-lab-muted text-[10px]">{vars[c]}</span>}
                   </React.Fragment>
                 ))}
               </div>
@@ -143,16 +142,16 @@ export const EquationPanel: React.FC<{ angleUnit: AngleUnit }> = ({ angleUnit })
           <button
             type="button"
             onClick={handleSolveSimul}
-            className="w-full py-1.5 rounded bg-emerald-600/30 hover:bg-emerald-600/45 text-emerald-100 border border-emerald-500/40 font-semibold cursor-pointer"
+            className="w-full py-1.5 rounded bg-lab-action/30 hover:bg-lab-action/45 text-lab-light border border-lab-ink/40 font-semibold cursor-pointer"
           >
             Solve System
           </button>
           {simulRes && (
-            <div className="grid grid-cols-2 gap-1.5 p-2 rounded bg-[#07100c] border border-emerald-800/50">
+            <div className="grid grid-cols-2 gap-1.5 p-2 rounded bg-lab-deep border border-lab-border/50">
               {simulRes.map((val, i) => (
                 <div key={i} className="flex justify-between px-2">
-                  <span className="text-emerald-500">{vars[i]} =</span>
-                  <span className="text-emerald-100 font-semibold">{val}</span>
+                  <span className="text-lab-ink">{vars[i]} =</span>
+                  <span className="text-lab-light font-semibold">{val}</span>
                 </div>
               ))}
             </div>
@@ -171,32 +170,32 @@ export const EquationPanel: React.FC<{ angleUnit: AngleUnit }> = ({ angleUnit })
                     onChange={(e) =>
                       setPolyCoeffs((prev) => prev.map((v, i) => (i === idx ? e.target.value : v)))
                     }
-                    className="w-full px-1 py-1 text-center rounded bg-[#07100c] border border-emerald-800/60 text-emerald-100 outline-none"
+                    className="w-full px-1 py-1 text-center rounded bg-lab-deep border border-lab-border/60 text-lab-light outline-none"
                   />
                   {power > 0 && (
-                    <span className="text-[10px] text-emerald-500 shrink-0">
+                    <span className="text-[10px] text-lab-ink shrink-0">
                       x{power > 1 ? `^${power}` : ''}
                     </span>
                   )}
                 </div>
               );
             })}
-            <span className="text-emerald-500">= 0</span>
+            <span className="text-lab-ink">= 0</span>
           </div>
           <button
             type="button"
             onClick={handleSolvePoly}
-            className="w-full py-1.5 rounded bg-emerald-600/30 hover:bg-emerald-600/45 text-emerald-100 border border-emerald-500/40 font-semibold cursor-pointer"
+            className="w-full py-1.5 rounded bg-lab-action/30 hover:bg-lab-action/45 text-lab-light border border-lab-ink/40 font-semibold cursor-pointer"
           >
             Solve Roots
           </button>
           {polyRes && (
-            <div className="space-y-1 p-2 rounded bg-[#07100c] border border-emerald-800/50">
+            <div className="space-y-1 p-2 rounded bg-lab-deep border border-lab-border/50">
               {polyRes.map((r, i) => (
                 <div key={i} className="flex items-center justify-between gap-2 text-[11px]">
-                  <span className="text-emerald-500">x{i + 1} =</span>
-                  <span className="text-emerald-100 font-semibold">{r.rect}</span>
-                  {r.isComplex && <span className="text-violet-300">{r.polar}</span>}
+                  <span className="text-lab-ink">x{i + 1} =</span>
+                  <span className="text-lab-light font-semibold">{r.rect}</span>
+                  {r.isComplex && <span className="text-lab-soft">{r.polar}</span>}
                 </div>
               ))}
             </div>
@@ -204,7 +203,7 @@ export const EquationPanel: React.FC<{ angleUnit: AngleUnit }> = ({ angleUnit })
         </>
       )}
 
-      {error && <div className="text-rose-400 text-[11px]">{error}</div>}
+      {error && <div className="text-lab-alpha text-[11px]">{error}</div>}
     </div>
   );
 };
@@ -216,10 +215,12 @@ export const EquationPanel: React.FC<{ angleUnit: AngleUnit }> = ({ angleUnit })
 export const InequalityPanel: React.FC = () => {
   const [deg, setDeg] = useState(2);
   const [op, setOp] = useState<'>' | '>=' | '<' | '<='>('>');
-  const [coeffs, setCoeffs] = useState(['1', '-1', '-6', '0', '0']);
+  const [coeffs, setCoeffs] = useState(['', '', '', '', '']);
 
   const solution = useMemo(() => {
-    const c = coeffs.slice(0, deg + 1).map((v) => Number(v) || 0);
+    const active = coeffs.slice(0, deg + 1);
+    if (active.every((v) => !v.trim())) return null;
+    const c = active.map((v) => Number(v) || 0);
     return solvePolyInequalityDetailed(c, op);
   }, [coeffs, deg, op]);
 
@@ -236,8 +237,8 @@ export const InequalityPanel: React.FC = () => {
               onClick={() => setDeg(d)}
               className={`px-2 py-0.5 rounded text-[10px] cursor-pointer border ${
                 deg === d
-                  ? 'bg-emerald-500/25 text-emerald-100 border-emerald-400/60 font-bold'
-                  : 'bg-emerald-950/60 text-emerald-500 border-emerald-900/50'
+                  ? 'bg-lab-action-hover/25 text-lab-light border-lab-ink/60 font-bold'
+                  : 'bg-lab-deep/60 text-lab-ink border-lab-deep/50'
               }`}
             >
               deg {d}
@@ -252,8 +253,8 @@ export const InequalityPanel: React.FC = () => {
               onClick={() => setOp(sym)}
               className={`px-1.5 py-0.5 rounded text-[10px] cursor-pointer border ${
                 op === sym
-                  ? 'bg-violet-500/25 text-violet-100 border-violet-400/60 font-bold'
-                  : 'bg-emerald-950/60 text-emerald-500 border-emerald-900/50'
+                  ? 'bg-lab-imag/25 text-lab-light border-lab-imag/60 font-bold'
+                  : 'bg-lab-deep/60 text-lab-ink border-lab-deep/50'
               }`}
             >
               {sym === '>=' ? '≥' : sym === '<=' ? '≤' : sym} 0
@@ -272,40 +273,45 @@ export const InequalityPanel: React.FC = () => {
                 value={coeffs[idx]}
                 onChange={(e) => setCoeffs((p) => p.map((v, i) => (i === idx ? e.target.value : v)))}
                 onFocus={(e) => e.target.select()}
-                className="w-full px-1 py-1 text-center rounded bg-[#07100c] border border-emerald-800/60 text-emerald-100 outline-none focus:border-emerald-400"
+                placeholder="0"
+                className="w-full px-1 py-1 text-center rounded bg-lab-deep border border-lab-border/60 text-lab-light outline-none placeholder:text-lab-muted focus:border-lab-ink"
               />
               {power > 0 && (
-                <span className="text-[10px] text-emerald-500 shrink-0">
+                <span className="text-[10px] text-lab-ink shrink-0">
                   x{power > 1 ? `^${power}` : ''}
                 </span>
               )}
             </div>
           );
         })}
-        <span className="text-violet-300 font-bold shrink-0">{opLabel} 0</span>
+        <span className="text-lab-soft font-bold shrink-0">{opLabel} 0</span>
       </div>
 
-      <div className="p-2 rounded bg-[#07100c] border border-emerald-800/55 space-y-1">
-        <div className="flex items-center justify-between text-[9.5px] text-emerald-500">
+      <div className="p-2 rounded bg-lab-deep border border-lab-border/55 space-y-1">
+        <div className="flex items-center justify-between text-[9.5px] text-lab-ink">
           <span>Solution</span>
-          {solution.roots.length > 0 && (
+          {solution && solution.roots.length > 0 && (
             <span>Roots: {solution.roots.map((r) => formatNum(r, 4)).join(', ')}</span>
           )}
         </div>
-        <div
-          className={`font-bold text-sm ${
-            solution.kind === 'NO_SOLUTION'
-              ? 'text-rose-300'
-              : solution.kind === 'ALL_REAL'
-                ? 'text-sky-200'
-                : 'text-emerald-100'
-          }`}
-        >
-          {solution.algebraic}
-        </div>
-        <div className="text-[10.5px] text-emerald-400/90 border-t border-emerald-900/40 pt-1">
-          Interval: {solution.interval}
-        </div>
+        {solution ? (
+          <>
+            <div
+              className={`font-bold text-sm ${
+                solution.kind === 'NO_SOLUTION' || solution.kind === 'ALL_REAL'
+                  ? 'text-lab-soft'
+                  : 'text-lab-light'
+              }`}
+            >
+              {solution.algebraic}
+            </div>
+            <div className="text-[10.5px] text-lab-ink border-t border-lab-deep/40 pt-1">
+              Interval: {solution.interval}
+            </div>
+          </>
+        ) : (
+          <div className="text-lab-muted text-[10.5px]">Enter coefficients to solve</div>
+        )}
       </div>
     </div>
   );
@@ -317,15 +323,16 @@ export const InequalityPanel: React.FC = () => {
 
 export const RatioPanel: React.FC = () => {
   const [form, setForm] = useState<'X_LEFT' | 'X_RIGHT'>('X_LEFT');
-  const [a, setA] = useState('3');
-  const [b, setB] = useState('8');
-  const [other, setOther] = useState('12');
+  const [a, setA] = useState('');
+  const [b, setB] = useState('');
+  const [other, setOther] = useState('');
 
   const res = useMemo(() => {
+    if (!a.trim() || !b.trim() || !other.trim()) return null;
     const A = Number(a);
     const B = Number(b);
     const O = Number(other);
-    if (!a.trim() || !b.trim() || !other.trim() || !Number.isFinite(A) || !Number.isFinite(B) || !Number.isFinite(O)) {
+    if (!Number.isFinite(A) || !Number.isFinite(B) || !Number.isFinite(O)) {
       return { error: 'Syntax ERROR' };
     }
     // Casio fx-991EX p. 30: Math ERROR occurs if ANY coefficient is 0
@@ -354,8 +361,8 @@ export const RatioPanel: React.FC = () => {
           onClick={() => setForm('X_LEFT')}
           className={`flex-1 py-1 rounded text-[11px] cursor-pointer border ${
             form === 'X_LEFT'
-              ? 'bg-emerald-500/25 text-emerald-100 border-emerald-400/60 font-bold'
-              : 'bg-emerald-950/60 text-emerald-500 border-emerald-900/50'
+              ? 'bg-lab-action-hover/25 text-lab-light border-lab-ink/60 font-bold'
+              : 'bg-lab-deep/60 text-lab-ink border-lab-deep/50'
           }`}
         >
           1: A:B = X:D
@@ -365,8 +372,8 @@ export const RatioPanel: React.FC = () => {
           onClick={() => setForm('X_RIGHT')}
           className={`flex-1 py-1 rounded text-[11px] cursor-pointer border ${
             form === 'X_RIGHT'
-              ? 'bg-emerald-500/25 text-emerald-100 border-emerald-400/60 font-bold'
-              : 'bg-emerald-950/60 text-emerald-500 border-emerald-900/50'
+              ? 'bg-lab-action-hover/25 text-lab-light border-lab-ink/60 font-bold'
+              : 'bg-lab-deep/60 text-lab-ink border-lab-deep/50'
           }`}
         >
           2: A:B = C:X
@@ -375,51 +382,53 @@ export const RatioPanel: React.FC = () => {
 
       <div className="grid grid-cols-3 gap-2">
         <div>
-          <label className="block text-[10px] text-emerald-500">A</label>
+          <label className="block text-[10px] text-lab-ink">A</label>
           <input
             type="text"
             value={a}
             onChange={(e) => setA(e.target.value)}
             onFocus={(e) => e.target.select()}
-            className="w-full px-2 py-1 rounded bg-[#07100c] border border-emerald-800/60 text-emerald-100 outline-none focus:border-emerald-400"
+            className="w-full px-2 py-1 rounded bg-lab-deep border border-lab-border/60 text-lab-light outline-none focus:border-lab-ink"
           />
         </div>
         <div>
-          <label className="block text-[10px] text-emerald-500">B</label>
+          <label className="block text-[10px] text-lab-ink">B</label>
           <input
             type="text"
             value={b}
             onChange={(e) => setB(e.target.value)}
             onFocus={(e) => e.target.select()}
-            className="w-full px-2 py-1 rounded bg-[#07100c] border border-emerald-800/60 text-emerald-100 outline-none focus:border-emerald-400"
+            className="w-full px-2 py-1 rounded bg-lab-deep border border-lab-border/60 text-lab-light outline-none focus:border-lab-ink"
           />
         </div>
         <div>
-          <label className="block text-[10px] text-emerald-500">{form === 'X_LEFT' ? 'D' : 'C'}</label>
+          <label className="block text-[10px] text-lab-ink">{form === 'X_LEFT' ? 'D' : 'C'}</label>
           <input
             type="text"
             value={other}
             onChange={(e) => setOther(e.target.value)}
             onFocus={(e) => e.target.select()}
-            className="w-full px-2 py-1 rounded bg-[#07100c] border border-emerald-800/60 text-emerald-100 outline-none focus:border-emerald-400"
+            className="w-full px-2 py-1 rounded bg-lab-deep border border-lab-border/60 text-lab-light outline-none focus:border-lab-ink"
           />
         </div>
       </div>
 
-      <div className="flex items-center justify-between gap-2 p-2 rounded bg-[#07100c] border border-emerald-800/50">
+      <div className="flex items-center justify-between gap-2 p-2 rounded bg-lab-deep border border-lab-border/50">
         <div className="flex items-baseline gap-2 min-w-0">
-          <span className="text-emerald-500">X =</span>
-          {'error' in res ? (
-            <span className="text-rose-400 font-semibold text-[11px]">{res.error}</span>
+          <span className="text-lab-ink">X =</span>
+          {res === null ? (
+            <span className="text-lab-muted text-[11px]">—</span>
+          ) : 'error' in res ? (
+            <span className="text-lab-alpha font-semibold text-[11px]">{res.error}</span>
           ) : (
-            <span className="text-emerald-100 font-bold text-base">{res.value}</span>
+            <span className="text-lab-light font-bold text-base">{res.value}</span>
           )}
         </div>
         <button
           type="button"
           onClick={resetToOne}
           title="Reset all coefficients to 1 (fx-991EX AC)"
-          className="px-2 py-0.5 rounded bg-emerald-950/70 hover:bg-emerald-900/60 text-emerald-400 border border-emerald-800/60 text-[10px] cursor-pointer shrink-0"
+          className="px-2 py-0.5 rounded bg-lab-deep/70 hover:bg-lab-bar/60 text-lab-ink border border-lab-border/60 text-[10px] cursor-pointer shrink-0"
         >
           Reset→1
         </button>

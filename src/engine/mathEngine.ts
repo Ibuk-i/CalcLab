@@ -747,7 +747,20 @@ function normalizeUnitName(raw: string): string {
     .replace(/°/g, 'deg');
 }
 
+function mathError(): ResultDisplay {
+  return {
+    rawValue: null,
+    isComplex: false,
+    isUnit: false,
+    isError: true,
+    errorMessage: 'Math ERROR',
+    primaryText: 'Math ERROR',
+    primaryLatex: '\\text{Math ERROR}',
+  };
+}
+
 function formatUnitResult(u: Unit): ResultDisplay {
+  if (typeof u.value === 'number' && !Number.isFinite(u.value)) return mathError();
   const formatted = u.format({ precision: 8 });
   const parts = formatted.split(' ');
   const numPart = parts[0];
@@ -970,6 +983,7 @@ export function evaluateExpression(
     // Check Complex
     if (math.isComplex(val)) {
       const c = val as Complex;
+      if (!Number.isFinite(c.re) || !Number.isFinite(c.im)) return mathError();
       const hasIm = Math.abs(c.im) >= EPS;
       if (hasIm || mode === 'COMPLEX' || forcedFormat) {
         const dual = formatComplexDual(c, angleUnit);
@@ -1012,17 +1026,7 @@ export function evaluateExpression(
 
     // Check Real Number
     if (typeof val === 'number') {
-      if (Number.isNaN(val)) {
-        return {
-          rawValue: null,
-          isComplex: false,
-          isUnit: false,
-          isError: true,
-          errorMessage: 'Math ERROR',
-          primaryText: 'Math ERROR',
-          primaryLatex: '\\text{Math ERROR}',
-        };
-      }
+      if (!Number.isFinite(val)) return mathError();
       const num = cleanZero(val);
       if (forcedFormat) {
         const dual = formatComplexDual(math.complex(num, 0), angleUnit);

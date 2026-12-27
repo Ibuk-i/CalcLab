@@ -52,9 +52,9 @@ export const VariableInspector: React.FC<VariableInspectorProps> = ({
     committedResult.rawValue !== null;
 
   return (
-    <div className="absolute inset-0 z-30 bg-[#08100d]/95 backdrop-blur-sm p-3 flex flex-col rounded-xl border border-rose-500/40">
+    <div className="absolute inset-0 z-30 bg-lab-deep/95 backdrop-blur-sm p-3 flex flex-col rounded-xl border border-lab-alpha/40">
       <div className="flex items-center justify-between mb-1.5">
-        <span className="text-xs font-mono font-bold tracking-wider uppercase text-rose-300">
+        <span className="text-xs font-mono font-bold tracking-wider uppercase text-lab-soft">
           {mode === 'STO' ? 'STO — Pick Variable to Save' : 'RCL — Persistent Variables'}
         </span>
         <div className="flex items-center gap-1.5">
@@ -62,14 +62,14 @@ export const VariableInspector: React.FC<VariableInspectorProps> = ({
             type="button"
             onClick={onClearAll}
             title="Reset all variables to 0"
-            className="flex items-center gap-1 px-1.5 py-0.5 rounded text-[10px] font-mono text-rose-400 hover:bg-rose-950/50 cursor-pointer"
+            className="flex items-center gap-1 px-1.5 py-0.5 rounded text-[10px] font-mono text-lab-alpha hover:bg-lab-deep/50 cursor-pointer"
           >
             <Trash2 className="w-3 h-3" /> Reset
           </button>
           <button
             type="button"
             onClick={onClose}
-            className="p-1 rounded-md text-emerald-400 hover:bg-emerald-900/50 cursor-pointer"
+            className="p-1 rounded-md text-lab-ink hover:bg-lab-bar/50 cursor-pointer"
           >
             <X className="w-4 h-4" />
           </button>
@@ -77,13 +77,13 @@ export const VariableInspector: React.FC<VariableInspectorProps> = ({
       </div>
 
       {mode === 'STO' && (
-        <div className="mb-2 px-2 py-1 rounded bg-[#0d1914] border border-amber-500/35 text-[11px] font-mono">
+        <div className="mb-2 px-2 py-1 rounded bg-lab-bar border border-lab-accent/35 text-[11px] font-mono">
           {canStore ? (
-            <span className="text-amber-200">
-              Tap a slot to store <strong className="text-emerald-200">{committedResult.primaryText}</strong>
+            <span className="text-lab-soft">
+              Tap a slot to store <strong className="text-lab-soft">{committedResult.primaryText}</strong>
             </span>
           ) : (
-            <span className="text-amber-400/80">
+            <span className="text-lab-accent">
               Evaluate an expression first (=) to store its result.
             </span>
           )}
@@ -107,18 +107,18 @@ export const VariableInspector: React.FC<VariableInspectorProps> = ({
               className={`p-1.5 rounded-lg border font-mono cursor-pointer transition-colors ${
                 mode === 'STO'
                   ? canStore
-                    ? 'bg-[#0f1c17] hover:bg-amber-500/20 border-amber-500/40'
-                    : 'bg-[#0d1613] border-emerald-900/40 opacity-60'
-                  : 'bg-[#0e1b16] hover:bg-rose-500/15 border-emerald-900/60 hover:border-rose-400/50'
+                    ? 'bg-lab-bar hover:bg-lab-accent/20 border-lab-accent/40'
+                    : 'bg-lab-bar border-lab-deep/40 opacity-60'
+                  : 'bg-lab-bar hover:bg-lab-alpha/15 border-lab-deep/60 hover:border-lab-alpha/50'
               }`}
             >
               <div className="flex items-center justify-between">
-                <span className="text-xs font-bold text-rose-400">{name}</span>
+                <span className="text-xs font-bold text-lab-alpha">{name}</span>
                 {mode === 'STO' && canStore && (
-                  <Save className="w-3 h-3 text-amber-400" />
+                  <Save className="w-3 h-3 text-lab-accent" />
                 )}
               </div>
-              <div className="mt-0.5 text-[10px] text-emerald-100 truncate" title={display}>
+              <div className="mt-0.5 text-[10px] text-lab-light truncate" title={display}>
                 {display}
               </div>
               {mode === 'RCL' && typeof (val ?? 0) === 'number' && (
@@ -137,7 +137,7 @@ export const VariableInspector: React.FC<VariableInspectorProps> = ({
                       (e.target as HTMLInputElement).blur();
                     }
                   }}
-                  className="mt-1 w-full px-1 py-0.5 rounded bg-[#07100c] border border-emerald-900/60 text-[10px] text-emerald-200 outline-none focus:border-rose-400"
+                  className="mt-1 w-full px-1 py-0.5 rounded bg-lab-deep border border-lab-deep/60 text-[10px] text-lab-soft outline-none focus:border-lab-alpha"
                 />
               )}
             </div>
@@ -146,20 +146,20 @@ export const VariableInspector: React.FC<VariableInspectorProps> = ({
       </div>
 
       {/* Stored Ans & f(x) / g(x) Summary */}
-      <div className="mt-2 pt-1.5 border-t border-emerald-900/50 flex flex-col gap-1 text-[10px] font-mono">
+      <div className="mt-2 pt-1.5 border-t border-lab-deep/50 flex flex-col gap-1 text-[10px] font-mono">
         <div className="flex items-center justify-between gap-2">
-          <span className="text-sky-400 font-bold">Ans</span>
+          <span className="text-lab-base font-bold">Ans</span>
           <button
             type="button"
             onClick={() => onRecallVar('Ans')}
-            className="text-emerald-200 truncate hover:underline cursor-pointer"
+            className="text-lab-soft truncate hover:underline cursor-pointer"
           >
             {formatScopeValue(scope.Ans, angleUnit)}
           </button>
         </div>
         <div className="flex items-center justify-between gap-2">
-          <span className="text-emerald-500">f(x) = <span className="text-emerald-200">{fxExpr}</span></span>
-          <span className="text-sky-400 truncate">g(x) = <span className="text-sky-200">{gxExpr}</span></span>
+          <span className="text-lab-ink">f(x) = <span className="text-lab-soft">{fxExpr}</span></span>
+          <span className="text-lab-base truncate">g(x) = <span className="text-lab-soft">{gxExpr}</span></span>
         </div>
       </div>
     </div>

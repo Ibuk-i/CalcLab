@@ -16,8 +16,8 @@ export default defineConfig({
         short_name: 'CalcLab',
         description:
           'Scientific & engineering PWA calculator with Natural Textbook rendering, Complex/Phasor dual display, Complex Matrix, and unit-aware math.',
-        theme_color: '#090b0f',
-        background_color: '#090b0f',
+        theme_color: '#C9D1D3',
+        background_color: '#C9D1D3',
         display: 'standalone',
         orientation: 'portrait',
         start_url: '/',
