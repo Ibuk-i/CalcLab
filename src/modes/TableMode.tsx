@@ -1,3 +1,4 @@
+import { graphSyntax } from '../engine/graphEngine';
 import { buildRangeXList } from '../engine/panelMath';
 import { CoefficientFix } from '../components/StepsDrawer';
 import React, { useMemo, useState } from 'react';
@@ -64,11 +65,11 @@ export const TablePanel: React.FC<TablePanelProps> = ({
       }
       const xVal = xEval.rawValue;
       const rf = fxExpr.trim()
-        ? evaluateExpression(fxExpr, angleUnit, 'CALCULATE', { ...scope, x: xVal }, formulas)
+        ? evaluateExpression(graphSyntax(fxExpr), angleUnit, 'CALCULATE', { ...scope, x: xVal }, formulas)
         : null;
       const rg =
         useG && gxExpr.trim()
-          ? evaluateExpression(gxExpr, angleUnit, 'CALCULATE', { ...scope, x: xVal }, formulas)
+          ? evaluateExpression(graphSyntax(gxExpr), angleUnit, 'CALCULATE', { ...scope, x: xVal }, formulas)
           : null;
       return {
         rawX,
@@ -80,7 +81,7 @@ export const TablePanel: React.FC<TablePanelProps> = ({
 
   const handleXKeyDown = (e: React.KeyboardEvent, idx: number) => {
     // fx-991EX p. 28 tip: pressing '+' or '-' in an x cell fills prev_x ± step
-    const stepNum = Math.abs(Number(step) || 1);
+    const stepNum = Math.abs(Number(step.replaceAll('−', '-')) || 1);
     if (idx > 0 && (e.key === '+' || e.key === '=')) {
       const prev = Number(xCells[idx - 1]);
       if (Number.isFinite(prev)) {
@@ -288,7 +289,7 @@ export const TablePanel: React.FC<TablePanelProps> = ({
         disabled={xCells.length >= maxRows}
         onClick={() => {
           const last = Number(xCells[xCells.length - 1]);
-          const st = Math.abs(Number(step) || 1);
+          const st = Math.abs(Number(step.replaceAll('−', '-')) || 1);
           const nextX = Number.isFinite(last) ? String(Number((last + st).toPrecision(15))) : '0';
           setXCells((p) => [...p, nextX]);
         }}

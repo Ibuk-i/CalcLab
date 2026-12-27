@@ -9,6 +9,7 @@ export interface KeypadProps {
   onInsert: (token: string) => void;
   onAction: (
     action:
+      | 'RESET' | 'OFF' | 'FACT' | 'DMS'
       | 'EVAL'
       | 'DEL'
       | 'AC'
@@ -152,8 +153,8 @@ export const Keypad: React.FC<KeypadProps> = ({
       main: '° \' "',
       shift: 'FACT',
       alpha: 'B',
-      onPress: () => onInsert('°'),
-      onShift: () => onInsert('!'),
+      onPress: () => onAction('DMS'),
+      onShift: () => onAction('FACT'),
       onAlpha: () => onInsert('B'),
     },
     {
@@ -427,7 +428,7 @@ export const Keypad: React.FC<KeypadProps> = ({
         </button>
         <button
           type="button"
-          onClick={() => onInsert('9')}
+          onClick={() => shiftActive ? onAction('RESET') : onInsert('9')}
           className="calc-key calc-key--number cl-num-key"
         >
           <span className="cl-num-key__secondary">
@@ -447,7 +448,7 @@ export const Keypad: React.FC<KeypadProps> = ({
         </button>
         <button
           type="button"
-          onClick={() => onAction('AC')}
+          onClick={() => onAction(shiftActive ? 'OFF' : 'AC')}
           className="calc-key calc-key--function calc-key--ac cl-num-key"
         >
           <span className="cl-num-key__secondary">

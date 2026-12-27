@@ -76,7 +76,7 @@ function complexAbs(c: Complex): number {
 }
 
 function complexIsZero(c: Complex): boolean {
-  return complexAbs(c) < 1e-12;
+  return c.re === 0 && c.im === 0;
 }
 
 function matToComplex2D(mat: unknown): Complex[][] {
@@ -85,25 +85,30 @@ function matToComplex2D(mat: unknown): Complex[][] {
   return rows.map((row) => row.map((entry) => cleanComplex(toComplex(entry))));
 }
 
-export function complexGridToStored(data: Complex[][], angleUnit: AngleUnit): StoredMatrix {
-  const rows = data.length;
-  const cols = data[0]?.length ?? 0;
-  const cells = data.map((row) =>
-    row.map((c) => {
-      const cleaned = cleanComplex(c);
-      if (Math.abs(cleaned.im) < 1e-10) {
-        return formatNum(cleaned.re, 8);
-      }
-      return formatComplexDual(cleaned, angleUnit).rectText.replace(/\s+/g, '');
-    })
-  );
-  return { rows, cols, cells };
+// Keep full precision in answer memory. Display text is rounded independently.
+export function storedCell(real: number, imag: number) {
+  if (!Number.isFinite(real) || !Number.isFinite(imag)) throw new Error('Math ERROR: overflow');
+  return imag === 0 ? String(real) : real + (imag > 0 ? '+' : '') + imag + 'i';
+}
+
+export function complexGridToStored(data: Complex[][]): StoredMatrix {
+  const cells = data.map(row => row.map(c => storedCell(c.re, c.im)));
+  return { rows: cells.length, cols: cells[0]?.length ?? 0, cells };
+}
+
+export function scaledSystem(data: Complex[][]) {
+  const scales = data.map(row => Math.max(...row.map(complexAbs)) || 1);
+  const normalized = data.map((row, i) =>
+    row.map(z => math.complex(z.re / scales[i], z.im / scales[i])));
+  const determinant = toComplex(math.det(math.matrix(normalized)));
+  const singular = !complexIsFinite(determinant) || complexAbs(determinant) <= Number.EPSILON * data.length;
+  return { normalized, scales, singular };
 }
 
 export function formatSingleComplexCell(c: Complex, angleUnit: AngleUnit): MatrixResultCell {
   const cleaned = cleanComplex(c);
   const dual = formatComplexDual(cleaned, angleUnit);
-  const hasIm = Math.abs(cleaned.im) > 1e-10;
+  const hasIm = cleaned.im !== 0;
   if (!hasIm) {
     const n = cleanZero(cleaned.re);
     return {
@@ -352,8 +357,7 @@ export function evaluateMatrixExpression(
       throw new Error(`Dimension ERROR: inverse requires square matrix (${m.rows}×${m.cols})`);
     }
     const A = math.matrix(m.data);
-    const detVal = toComplex(math.det(A));
-    if (!complexIsFinite(detVal) || complexAbs(detVal) < 1e-13) {
+    if (scaledSystem(m.data).singular) {
       throw new Error('Math ERROR: singular matrix (det = 0)');
     }
     const invArr = matToComplex2D(math.inv(A));
@@ -714,7 +718,7 @@ export function evaluateMatrixExpression(
     raw: result.data,
     grid,
     hasComplex,
-    stored: complexGridToStored(result.data, angleUnit),
+    stored: complexGridToStored(result.data),
   };
 }
 
@@ -987,7 +991,7 @@ export function evaluateVectorExpression(
         if (right.kind === 'vector') {
           throw new Error('Dimension ERROR: cannot divide by a vector');
         }
-        if (Math.abs(right.value) < 1e-15) {
+        if (right.value === 0) {
           throw new Error('Math ERROR: division by zero');
         }
         if (left.kind === 'scalar') {
@@ -1042,7 +1046,7 @@ export function evaluateVectorExpression(
           throw new Error('Argument ERROR: cannot raise a vector to a power directly');
         }
         if (t.value === '⁻¹') {
-          if (Math.abs(val.value) < 1e-15) throw new Error('Math ERROR: division by zero');
+          if (val.value === 0) throw new Error('Math ERROR: division by zero');
           val = { kind: 'scalar', value: cleanZero(1 / val.value) };
         } else if (t.value === '²') {
           val = { kind: 'scalar', value: cleanZero(val.value * val.value) };
@@ -1126,7 +1130,7 @@ export function evaluateVectorExpression(
           lastWasAngle = false;
           if (arg.kind !== 'vector') throw new Error('Argument ERROR: UnitV requires a vector');
           const mag = Number(math.norm(arg.data));
-          if (mag < 1e-15) throw new Error('Math ERROR: zero vector has no unit vector');
+          if (mag === 0) throw new Error('Math ERROR: zero vector has no unit vector');
           return {
             kind: 'vector',
             dim: arg.dim,
@@ -1145,10 +1149,14 @@ export function evaluateVectorExpression(
           }
           const magA = Number(math.norm(a.data));
           const magB = Number(math.norm(b.data));
-          if (magA < 1e-15 || magB < 1e-15) throw new Error('Math ERROR: zero vector angle undefined');
-          const d = computeDot(a, b);
-          const cosT = Math.max(-1, Math.min(1, d / (magA * magB)));
-          const rad = Math.acos(cosT);
+          if (magA === 0 || magB === 0) throw new Error('Math ERROR: zero vector angle undefined');
+          // The half-angle identity also resolves almost parallel vectors.
+          const u = a.data.map(x => x / magA);
+          const v = b.data.map(x => x / magB);
+          const rad = 2 * Math.atan2(
+            Math.hypot(...u.map((x, i) => x - v[i])),
+            Math.hypot(...u.map((x, i) => x + v[i])),
+          );
           lastWasAngle = true;
           return {
             kind: 'scalar',
@@ -1202,7 +1210,7 @@ export function evaluateVectorExpression(
   const formatted = result.data.map((v) => formatNum(v, 7));
   const stored: StoredVector = {
     dim: result.dim,
-    cells: result.data.map((v) => formatNum(v, 9)),
+    cells: result.data.map(String),
   };
   let polar2D: { r: string; theta: string } | undefined;
   if (result.dim === 2) {

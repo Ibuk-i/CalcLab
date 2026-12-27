@@ -9,7 +9,7 @@
     "build": "tsc -b && vite build",
     "lint": "oxlint",
     "preview": "vite preview",
-    "test": "node tests/modes.mjs"
+    "test": "node tests/modes.mjs && node --test tests/*.test.mjs"
   },
   "overrides": {
     "workbox-build@7.4.1": {

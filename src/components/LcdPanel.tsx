@@ -1,3 +1,4 @@
+import { dmsLatex, factorLatex } from '../engine/resultFormats';
 import React, { useMemo, useRef, useState } from 'react';
 import { ChevronDown, ChevronUp, History, Pencil, Trash2, Check, X, LineChart } from 'lucide-react';
 import { exprToLatex, renderKatexHtml } from '../engine/latexConverter';
@@ -9,7 +10,7 @@ import { math } from '../engine/mathEngine';
 import { angleHint } from '../lib/calculationHints';
 import type { AngleUnit, CalcMode, CustomFormula, HistoryEntry, ResultDisplay, VariableScope } from '../engine/types';
 
-export type DisplayFormat = 'DEC' | 'EXACT' | 'MIXED' | 'ENG';
+export type DisplayFormat = 'DEC' | 'EXACT' | 'MIXED' | 'ENG' | 'DMS' | 'FACT';
 
 interface LcdPanelProps {
   expression: string;
@@ -188,6 +189,10 @@ export const LcdPanel: React.FC<LcdPanelProps> = ({
   // Determine formatted primary latex for real numbers
   const formattedResultLatex = useMemo(() => {
     if (!activeResult || activeResult.isError) return activeResult?.primaryLatex ?? '';
+    if (typeof activeResult.rawValue === 'number') {
+      if (displayFormat === 'FACT') return factorLatex(activeResult.rawValue) ?? '\\text{Use an integer from 2 to 9,999,999,999}';
+      if (displayFormat === 'DMS') return dmsLatex(activeResult.rawValue) ?? '\\text{Angle out of range}';
+    }
     if (displayFormat === 'EXACT' && activeResult.exactLatex) return activeResult.exactLatex;
     if (displayFormat === 'MIXED' && activeResult.mixedLatex) return activeResult.mixedLatex;
     if (displayFormat === 'ENG' && activeResult.engLatex) return activeResult.engLatex;

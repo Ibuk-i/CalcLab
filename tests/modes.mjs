@@ -460,6 +460,88 @@ check(
   true,
 )
 
+suite('Memory, keypad and scientific notation')
+const fmt = await load('resultFormats')
+const saved = m.deserializeScope(m.serializeScope({
+  Ans: m.math.complex(3, 4), A: m.math.unit('2.2 kohm'), M: 7,
+}))
+check('complex Ans after reload', () => m.evaluateExpression('abs(Ans)', 'DEG', 'COMPLEX', saved).rawValue, 5)
+check('unit after reload', () => saved.A.toNumber('ohm'), 2200)
+check('legacy memory', () => m.deserializeScope('{"x":{"__type":"Complex","re":1,"im":2}}').x.im, 2)
+check('small imaginary component', () => calc('1e-15i').rawValue.im, 1e-15, 1e-28)
+check('exponential polar radius', () => calc('1e-3∠-90').rawValue.im, -0.001)
+check('polar DEG pasted in RAD', () => calc('5 ∠ 90°','RAD').rawValue.im, 5)
+check('polar RAD pasted in DEG', () => calc('5 ∠ -1.5707963267948966 rad').rawValue.im, -5)
+check('prime factorization', () => fmt.factorLatex(360), '2^{3} \\times 3^{2} \\times 5')
+check('prime', () => fmt.factorLatex(97), '97')
+check('factorial still separate', () => calc('5!').rawValue, 120)
+check('DMS input', () => calc('12°30°15°').rawValue, 12.504166666666666)
+check('negative DMS', () => calc('−0°30°').rawValue, -0.5)
+check('DMS carry', () => fmt.dmsLatex(1.99999999999), fmt.dmsLatex(2))
+check('missing formula argument', () => m.evaluateExpression('par(2)', 'DEG', 'CALCULATE', {}, formulas).isError, true)
+check('extra formula argument', () => m.evaluateExpression('par(2,3,4)', 'DEG', 'CALCULATE', {}, formulas).isError, true)
+
+suite('Constants and conversion menu')
+const { CONSTANTS_47, CONVERSIONS_40 } = await load('constantsAndConversions')
+for(const {num,value} of CONSTANTS_47)
+  check('constant '+num, () => calc(value).rawValue, Number(value), 0)
+const factors = [2.54,0.3048,0.9144,1.609344,1852,3.08567758e13,4046.8564224,3.785411784,4.54609,
+  28.349523125,0.45359237,1/3.6,101325,133.322387415,98066.5,6.894757293,9.80665,1/4.184,0.745699872]
+for(const [i,{num,insert}] of CONVERSIONS_40.entries()) {
+  const factor = factors[Math.floor(i/2)]
+  const expected = i===38 ? -155/9 : i===39 ? 33.8 : i%2 ? 1/factor : factor
+  check('conversion '+num, () => {
+    const result = m.evaluateExpression('Ans'+insert,'DEG','CALCULATE',{Ans:1})
+    return result.isUnit ? result.rawValue.toNumber() : result.rawValue
+  },expected,Math.abs(expected)*1e-7)
+}
+
+suite('Matrix and vector precision')
+const tiny = { MatA: mat([['1e-8','0'],['0','1e-8']]) }
+check('tiny invertible matrix',()=>v.evaluateMatrixExpression('MatA⁻¹',tiny,null,'DEG').raw[0][0].re,1e8,1e-6)
+check('preserve complex matrix answer',()=>s.parseCellToComplex(v.storedCell(1/3,1e-15),'DEG').im,1e-15,1e-27)
+check('full precision MatAns',()=>Number(v.evaluateMatrixExpression('MatA/3',bank,null,'DEG').stored.cells[0][0]),Number(bank.MatA.cells[0][0])/3,1e-15)
+check('full precision VctAns',()=>Number(v.evaluateVectorExpression('VctA/3',vectors,null,'DEG').stored.cells[0]),1/3,1e-15)
+check('almost parallel vectors',()=>v.evaluateVectorExpression('Angle(VctA,VctB)',{VctA:vec(1,0),VctB:vec(1,1e-10)},null,'RAD').raw,1e-10,1e-20)
+
+suite('Spreadsheet, statistics and distributions')
+check('negative aggregate base',()=>d.evaluateSpreadsheet([['-2','=Sum(A1:A1)^2']])[0][1],4)
+check('spreadsheet scientific notation',()=>d.evaluateSpreadsheet([['=1e3+2']])[0][0],1002)
+check('shift keeps exponent',()=>d.shiftFormulaReferences('=1e3+E3',1,0),'=1e3+E4')
+check('singular quadratic regression',()=>!!d.computeRegression([{x:1,y:2},{x:1,y:3},{x:2,y:4}],'QUAD').error,true)
+check('offset quadratic fit',()=>d.computeRegression([1,2,3].map(x=>({x:x+1e6,y:x*x})),'QUAD').c,1)
+check('extreme tail',()=>d.stdNormalR(9),1.12858840595384e-19,1e-32)
+check('normal interval symmetry',()=>d.normalCD(-10,-9,0,1),1.1285122074236e-19,1e-31)
+check('inverse normal tail',()=>d.invNormalCD(1e-20,0,1),-9.262340089798407,1e-12)
+check('large poisson cutoff',()=>d.poissonCD(1e12,10),1)
+check('large binomial cutoff',()=>d.binomialCD(1e12,1e12,0.2),1)
+for (const probability of [0,0.01,0.2,0.5,0.91,1]) {
+  for(let k=0;k<=8;k++){
+    const pmf=[1,8,28,56,70,56,28,8,1]
+    const expected=pmf.slice(0,k+1).reduce((sum,n,j)=>sum+n*probability**j*(1-probability)**(8-j),0)
+    check('binomial CDF '+k+' '+probability,()=>d.binomialCD(k,8,probability),expected,1e-11)
+  }
+}
+
+suite('Graph and table boundaries')
+check('unicode minus range',()=>range('−1',1,1).list,['-1','0','1'])
+check('flat zero line',()=>g.detectGraphFeatures([curve('0')],view).filter(f=>f.kind==='ROOT').length,0)
+check('offscreen roots',()=>g.detectGraphFeatures([curve('x')],{...view,yMin:1}).some(f=>f.kind==='ROOT'),false)
+check('tangent intersection',()=>g.detectGraphFeatures([curve('(x-0.13)^2'),curve('0','g')],view).some(f=>f.kind==='INTERSECT'&&Math.abs(f.x-.13)<1e-7),true)
+for(const name of ['sinx','y=sin(x)','f(x)=sin x','cos x']){
+  const points=g.detectGraphFeatures([curve(name)],g.initialGraphView([name],'DEG'),399)
+  check('all extrema '+name,()=>points.filter(pt=>pt.kind==='EXTREMUM').length,name==='cos x'?3:4)
+}
+
+suite('Scale and repeated roots')
+check('tiny equations',()=>s.solveLinearSystem([[1e-32,0],[0,1e-32]],[1e-32,2e-32]),['1','2'])
+check('tiny complex matrix normalization',()=>v.scaledSystem([[m.math.complex(0,1e-32)]]).normalized[0][0].im,1)
+check('small complex quartic',()=>s.solvePolynomial([1,0,0,0,1e-40],'DEG').every(r=>r.isComplex),true)
+check('repeated imaginary pair',()=>s.solvePolynomial([1,0,2,0,1],'DEG').map(r=>r.raw.im).sort(),[-1,-1,1,1])
+check('large boundary inequality',()=>d.solvePolyInequalityDetailed([1,0,-1e40],'>').kind,'INTERVAL')
+check('tiny cubic roots',()=>s.solvePolynomial([1,0,0,-1e-60],'DEG').filter(r=>!r.isComplex)[0].raw.re,1e-20,1e-32)
+check('large quartic roots',()=>s.solvePolynomial([1,0,0,0,-1e40],'DEG').every(r=>Math.abs(Math.hypot(r.raw.re,r.raw.im)-1e10)<1e-4),true)
+
 await server.close()
 console.log({ passed, failed })
 process.exitCode = failed ? 1 : 0

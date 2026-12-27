@@ -10,8 +10,9 @@ export interface GraphView {
 
 export const DEFAULT_GRAPH_VIEW: GraphView = { xMin: -6, xMax: 6, yMin: -6, yMax: 6 };
 
-function graphSyntax(expr: string) {
-  return expr.replace(/\b(sin|cos)\s+x\b/gi, (_, fn: string) => fn.toLowerCase() + '(x)');
+export function graphSyntax(expr: string) {
+  return expr.replace(/^\s*(?:y|[fgh]\(x\))\s*=\s*/i, '')
+    .replace(/\b(sin|cos|tan)\s*x\b/gi, (_, fn: string) => fn.toLowerCase() + '(x)');
 }
 
 export function initialGraphView(expressions: string[], unit: AngleUnit): GraphView {
@@ -252,12 +253,12 @@ export function detectGraphFeatures(
     for (let i = 1; i <= N && roots.filter((p) => p.curve === s.key).length < 6; i++) {
       const yPrev = ys[i - 1];
       const yCurr = ys[i];
-      if (yPrev === null || yCurr === null) continue;
+      if (yPrev === null || yCurr === null || (yPrev === 0 && yCurr === 0)) continue;
       let xr: number | null = null;
       if (yPrev === 0) xr = xs[i - 1];
       else if (yCurr === 0) xr = xs[i];
       else if (yPrev * yCurr < 0) xr = bisect(curve.evaluate, xs[i - 1], xs[i]);
-      if (xr !== null && !dedupeX(roots.filter((p) => p.curve === s.key), xr)) {
+      if (xr !== null && inView(xr, 0, view) && !dedupeX(roots.filter((p) => p.curve === s.key), xr)) {
         roots.push({
           x: xr,
           y: 0,
@@ -269,13 +270,13 @@ export function detectGraphFeatures(
     }
 
     const dx = xs[1] - xs[0];
-    for (let i = 1; i < N && extrema.filter((p) => p.curve === s.key).length < 2; i++) {
+    for (let i = 1; i < N && extrema.filter((p) => p.curve === s.key).length < 6; i++) {
       const yPrev = ys[i - 1];
       const yCurr = ys[i];
       const yNext = ys[i + 1];
       if (yPrev === null || yCurr === null || yNext === null) continue;
-      const isMax = yCurr > yPrev && yCurr > yNext;
-      const isMin = yCurr < yPrev && yCurr < yNext;
+      const isMax = yCurr > yPrev && yCurr >= yNext;
+      const isMin = yCurr < yPrev && yCurr <= yNext;
       if (!isMax && !isMin) continue;
       const denom = yPrev - 2 * yCurr + yNext;
       const offset = denom !== 0 ? (0.5 * (yPrev - yNext)) / denom : 0;
@@ -283,7 +284,7 @@ export function detectGraphFeatures(
       const yv = curve.evaluate(xv) ?? yCurr;
       if (!inView(xv, yv, view)) continue;
       // A tangent root may have no sign change between samples.
-      if (Math.abs(yv) <= 1e-10 * Math.max(Math.abs(yPrev), Math.abs(yNext)) &&
+      if (inView(xv, 0, view) && Math.abs(yv) <= 1e-10 * Math.max(Math.abs(yPrev), Math.abs(yNext)) &&
           !dedupeX(roots.filter(p => p.curve === s.key), xv)) {
         roots.push({ x: xv, y: 0, kind: 'ROOT', curve: s.key,
           label: s.key + ': Root (' + formatNum(xv, 5) + ', 0)' });
@@ -315,12 +316,23 @@ export function detectGraphFeatures(
         const dPrev = sa.ys[i - 1] !== null && sb.ys[i - 1] !== null ? sa.ys[i - 1]! - sb.ys[i - 1]! : null;
         const dCurr = sa.ys[i] !== null && sb.ys[i] !== null ? sa.ys[i]! - sb.ys[i]! : null;
         if (dPrev === null || dCurr === null) continue;
-        // Ignore numerical noise between coincident / tangent curves.
-        if (Math.abs(dPrev) < 1e-8 && Math.abs(dCurr) < 1e-8) continue;
+        if (dPrev === 0 && dCurr === 0) continue;
         let xi: number | null = null;
         if (dPrev === 0) xi = sa.xs[i - 1];
         else if (dCurr === 0) xi = sa.xs[i];
         else if (dPrev * dCurr < 0) xi = bisect(diff, sa.xs[i - 1], sa.xs[i]);
+        // A quadratic contact between samples does not change sign.
+        if (xi === null && i < N && Math.abs(dCurr) < Math.abs(dPrev)) {
+          const next = diff(sa.xs[i + 1]);
+          if (next !== null && Math.abs(dCurr) <= Math.abs(next)) {
+            const offset = 0.5 * (dPrev - next) / (dPrev - 2 * dCurr + next);
+            const candidate = sa.xs[i] + offset * (sa.xs[i] - sa.xs[i - 1]);
+            const residual = diff(candidate);
+            if (residual !== null && Math.abs(residual) <= 1e-10 * Math.max(Math.abs(dPrev), Math.abs(next))) {
+              xi = candidate;
+            }
+          }
+        }
         if (xi === null) continue;
         const yi = ca.evaluate(xi);
         if (yi === null || !inView(xi, yi, view)) continue;

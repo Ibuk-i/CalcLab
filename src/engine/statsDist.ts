@@ -177,17 +177,20 @@ export function computeRegression(
 ): RegResult | { error: string } {
   const weighted = pts
     .map((p) => ({ x: p.x, y: p.y, w: p.freq === undefined ? 1 : Math.max(0, p.freq) }))
-    .filter((p) => Number.isFinite(p.x) && Number.isFinite(p.y) && p.w > 0);
+    .filter((p) => Number.isFinite(p.x) && Number.isFinite(p.y) && Number.isFinite(p.w) && p.w > 0);
   const nTotal = weighted.reduce((acc, p) => acc + p.w, 0);
   const minDistinct = model === 'QUAD' ? 3 : 2;
-  if (weighted.length < minDistinct || nTotal < minDistinct) {
-    return { error: `Need at least ${minDistinct} points` };
+  if (new Set(weighted.map(p => p.x)).size < minDistinct || nTotal < minDistinct) {
+    return { error: `Need at least ${minDistinct} distinct x values` };
   }
 
   if (model === 'QUAD') {
-    // Weighted normal equations for y = a + b*x + c*x^2
+    // Fit in a centered, scaled coordinate so large offsets do not destroy x^2.
+    const center = weighted.reduce((sum, p) => sum + p.x * p.w, 0) / nTotal;
+    const scale = Math.max(...weighted.map(p => Math.abs(p.x - center)));
     let sx = 0, sx2 = 0, sx3 = 0, sx4 = 0, sy = 0, sxy = 0, sx2y = 0;
-    for (const { x, y, w } of weighted) {
+    for (const { x: rawX, y, w } of weighted) {
+      const x = (rawX - center) / scale;
       const x2 = x * x;
       sx += w * x; sx2 += w * x2; sx3 += w * x2 * x; sx4 += w * x2 * x2;
       sy += w * y; sxy += w * x * y; sx2y += w * x2 * y;
@@ -201,11 +204,16 @@ export function computeRegression(
         ],
         [sy, sxy, sx2y]
       ) as number[][];
-      const [a, b, c] = sol.map((row) => row[0]);
+      const [intercept, slope, curvature] = sol.map((row) => row[0]);
+      const c = curvature / scale / scale;
+      const b = slope / scale - 2 * c * center;
+      const a = intercept - center * (slope / scale - c * center);
+      if (![a, b, c].every(Number.isFinite)) return { error: 'Regression out of range' };
       const yMean = sy / nTotal;
       let ssTot = 0, ssRes = 0;
       for (const { x, y, w } of weighted) {
-        const yHat = a + b * x + c * x * x;
+        const u = (x - center) / scale;
+        const yHat = intercept + u * (slope + curvature * u);
         ssTot += w * (y - yMean) ** 2;
         ssRes += w * (y - yHat) ** 2;
       }
@@ -305,25 +313,26 @@ export function estimateXHat(reg: RegResult, y: number): number[] | { error: str
   if (!Number.isFinite(y)) return { error: 'Invalid y' };
   const { model, a, b, c = 0 } = reg;
   if (model === 'LINEAR') {
-    if (Math.abs(b) < 1e-14) return { error: 'Math ERROR: b = 0' };
+    if (b === 0) return { error: 'Math ERROR: b = 0' };
     return [(y - a) / b];
   }
   if (model === 'QUAD') {
-    if (Math.abs(c) < 1e-14) {
-      if (Math.abs(b) < 1e-14) return { error: 'Math ERROR' };
+    if (c === 0) {
+      if (b === 0) return { error: 'Math ERROR' };
       return [(y - a) / b];
     }
     const disc = b * b - 4 * c * (a - y);
     if (disc < 0) return { error: 'Math ERROR: no real x̂' };
-    const sqrtD = Math.sqrt(disc);
-    return [(-b - sqrtD) / (2 * c), (-b + sqrtD) / (2 * c)];
+    const q = -0.5 * (b + (b < 0 ? -1 : 1) * Math.sqrt(disc));
+    if (q === 0) return [0, 0];
+    return b < 0 ? [(a - y) / q, q / c] : [q / c, (a - y) / q];
   }
   if (model === 'LOG') {
-    if (Math.abs(b) < 1e-14) return { error: 'Math ERROR: b = 0' };
+    if (b === 0) return { error: 'Math ERROR: b = 0' };
     return [Math.exp((y - a) / b)];
   }
   if (model === 'EXP') {
-    if (a === 0 || y / a <= 0 || Math.abs(b) < 1e-14) return { error: 'Math ERROR' };
+    if (a === 0 || y / a <= 0 || b === 0) return { error: 'Math ERROR' };
     return [Math.log(y / a) / b];
   }
   if (model === 'AB_EXP') {
@@ -331,11 +340,11 @@ export function estimateXHat(reg: RegResult, y: number): number[] | { error: str
     return [Math.log(y / a) / Math.log(b)];
   }
   if (model === 'PWR') {
-    if (a === 0 || y / a <= 0 || Math.abs(b) < 1e-14) return { error: 'Math ERROR' };
+    if (a === 0 || y / a <= 0 || b === 0) return { error: 'Math ERROR' };
     return [Math.exp(Math.log(y / a) / b)];
   }
   // INV: y = a + b/x => x = b / (y - a)
-  if (Math.abs(y - a) < 1e-14) return { error: 'Math ERROR: y = a' };
+  if (y === a) return { error: 'Math ERROR: y = a' };
   return [b / (y - a)];
 }
 
@@ -346,7 +355,7 @@ export function estimateXHat(reg: RegResult, y: number): number[] | { error: str
  * R(t): area from t to +∞
  */
 export function stdNormalP(t: number): number {
-  return 0.5 * (1 + erf(t / Math.SQRT2));
+  return stdNormalR(-t);
 }
 
 export function stdNormalQ(t: number): number {
@@ -354,7 +363,11 @@ export function stdNormalQ(t: number): number {
 }
 
 export function stdNormalR(t: number): number {
-  return 0.5 * (1 - erf(t / Math.SQRT2));
+  if (t < 3) return 0.5 * (1 - erf(t / Math.SQRT2));
+  // Laplace continued fraction for the Mills ratio avoids subtracting nearly equal numbers.
+  let tail = 0;
+  for (let i = 64; i > 0; i--) tail = i / (t + tail);
+  return normalPD(t, 0, 1) / (t + tail);
 }
 
 export function xToStandardT(x: number, mean: number, popStd: number): number | { error: string } {
@@ -376,8 +389,11 @@ export function normalPD(x: number, mu: number, sigma: number): number {
 }
 
 export function normalCD(lower: number, upper: number, mu: number, sigma: number): number {
-  const cdf = (v: number) => 0.5 * (1 + erf((v - mu) / (sigma * Math.SQRT2)));
-  return Math.max(0, Math.min(1, cdf(upper) - cdf(lower)));
+  const lo = (lower - mu) / sigma;
+  const hi = (upper - mu) / sigma;
+  const mass = lo >= 0 ? stdNormalR(lo) - stdNormalR(hi) :
+    hi <= 0 ? stdNormalP(hi) - stdNormalP(lo) : stdNormalQ(hi) - stdNormalQ(lo);
+  return Math.max(0, Math.min(1, mass));
 }
 
 /**
@@ -408,6 +424,10 @@ export function invNormalCD(area: number, mu: number, sigma: number): number {
     z = -(((((c[0] * q + c[1]) * q + c[2]) * q + c[3]) * q + c[4]) * q + c[5]) /
          ((((d[0] * q + d[1]) * q + d[2]) * q + d[3]) * q + 1);
   }
+  // Refine the smaller tail, including probabilities too small for 1 - area.
+  const residual = z < 0 ? area - stdNormalP(z) : stdNormalR(z) - (1 - area);
+  const density = normalPD(z, 0, 1);
+  if (density > 0) z += residual / density;
   return mu + z * sigma;
 }
 
@@ -416,13 +436,31 @@ export function binomialPD(k: number, n: number, p: number): number {
   if (p === 0) return k === 0 ? 1 : 0;
   if (p === 1) return k === n ? 1 : 0;
   const logComb = math.lgamma(n + 1) - math.lgamma(k + 1) - math.lgamma(n - k + 1);
-  return Math.exp(logComb + k * Math.log(p) + (n - k) * Math.log(1 - p));
+  return Math.exp(logComb + k * Math.log(p) + (n - k) * Math.log1p(-p));
+}
+
+// Sum away from the mode so terms decrease. Bound work even for a very large
+// value pasted into a live field. Never present a partial sum as a probability.
+function probabilityTail(term: number, start: number, step: number, ratio: (i: number) => number) {
+  let sum = term;
+  for (let count = 0, i = start; count < 100000; count++, i += step) {
+    if (term === 0) return Math.min(1, sum);
+    term *= ratio(i);
+    if (!Number.isFinite(term)) return NaN;
+    if (sum + term === sum) return Math.min(1, sum);
+    sum += term;
+  }
+  return NaN;
 }
 
 export function binomialCD(k: number, n: number, p: number): number {
-  let sum = 0;
-  for (let i = 0; i <= Math.min(k, n); i++) sum += binomialPD(i, n, p);
-  return Math.min(1, sum);
+  if (k < 0) return 0;
+  if (k >= n || p === 0) return 1;
+  if (p === 1) return 0;
+  if (k < n * p) {
+    return probabilityTail(binomialPD(k, n, p), k, -1, i => i / (n - i + 1) * ((1 - p) / p));
+  }
+  return 1 - probabilityTail(binomialPD(k + 1, n, p), k + 1, 1, i => (n - i) / (i + 1) * (p / (1 - p)));
 }
 
 export function poissonPD(k: number, lambda: number): number {
@@ -431,9 +469,9 @@ export function poissonPD(k: number, lambda: number): number {
 }
 
 export function poissonCD(k: number, lambda: number): number {
-  let sum = 0;
-  for (let i = 0; i <= k; i++) sum += poissonPD(i, lambda);
-  return Math.min(1, sum);
+  if (k < 0) return 0;
+  if (k < lambda) return probabilityTail(poissonPD(k, lambda), k, -1, i => i / lambda);
+  return 1 - probabilityTail(poissonPD(k + 1, lambda), k + 1, 1, i => lambda / (i + 1));
 }
 
 /* -------------------------------------------------------------------------- */
@@ -500,7 +538,7 @@ export function shiftFormulaReferences(formula: string, dRow: number, dCol: numb
   return formula.replace(CELL_REF_RE, (_full, absC: string, colL: string, absR: string, rowS: string, offset: number, str: string) => {
     // Avoid matching inside identifiers like `MAX1` while allowing implicit mult like `2A1`
     const prev = offset > 0 ? str[offset - 1] : '';
-    if (/[a-zA-Z_]/.test(prev)) return _full;
+    if (/[a-zA-Z_]/.test(prev) || (/\d/.test(prev) && /^[eE]\d/.test(str.slice(offset)))) return _full;
     const isAbsCol = absC === '$';
     const isAbsRow = absR === '$';
     const baseC = COLS.indexOf(colL.toUpperCase());
@@ -517,7 +555,9 @@ export function shiftFormulaReferences(formula: string, dRow: number, dCol: numb
  */
 function preprocessSheetImplicitMul(expr: string): string {
   return expr
-    .replace(/(\d)(\$?[A-E]\$?\d+)/gi, '$1*$2')
+    // 2A1 is multiplication, while 2E3 is scientific notation. Use 2*E3 for a cell.
+    .replace(/(\d)(\$?[A-E]\$?\d+)/gi, (match, digit, ref) =>
+      /^[eE]\d/.test(ref) ? match : digit + '*' + ref)
     .replace(/(\))(\(|[A-E]\$?\d+|\$[A-E]\$?\d+)/gi, '$1*$2');
 }
 
@@ -527,6 +567,22 @@ function preprocessSheetImplicitMul(expr: string): string {
 function sheetNumber(value: number | string | undefined): number | undefined {
   if (typeof value === 'string' && value.startsWith('#')) throw new Error(value);
   return typeof value === 'number' ? value : undefined;
+}
+
+function expandAggregates(expr: string, cell: (r: number, c: number) => number | string | undefined) {
+  return expr.replace(/\b(SUM|MEAN|AVG|MIN|MAX)\(([^()]+)\)/gi, (_, fn: string, range: string) => {
+    const coords = expandRange(range);
+    if (!coords.length) throw new Error('Invalid range');
+    const values = coords.map(({ r, c }) => sheetNumber(cell(r, c)))
+      .filter((v): v is number => typeof v === 'number' && Number.isFinite(v));
+    if (!values.length) return '(0)';
+    const op = fn.toUpperCase();
+    const sum = values.reduce((a, b) => a + b, 0);
+    const result = op === 'SUM' ? sum : op === 'MIN' ? Math.min(...values) :
+      op === 'MAX' ? Math.max(...values) : sum / values.length;
+    // Preserve the sign when the aggregate is used as the base of a power.
+    return `(${result})`;
+  });
 }
 
 export function evaluateSpreadsheet(grid: string[][]): (number | string)[][] {
@@ -569,30 +625,16 @@ export function evaluateSpreadsheet(grid: string[][]): (number | string)[][] {
 
       let expr = preprocessSheetImplicitMul(body);
 
-      // Expand range functions Sum/Mean/Avg/Min/Max (case-insensitive, supports $A$1:$B$3)
-      expr = expr.replace(/\b(SUM|MEAN|AVG|MIN|MAX)\(([^()]+)\)/gi, (_, fn: string, range: string) => {
-        const coords = expandRange(range);
-        if (coords.length === 0) throw new Error('Invalid range');
-        const vals = coords
-          .map(({ r: rr, c: cc }) => sheetNumber(evalCell(rr, cc)))
-          .filter((v): v is number => typeof v === 'number' && Number.isFinite(v));
-        if (vals.length === 0) return '0';
-        const upper = fn.toUpperCase();
-        if (upper === 'SUM') return String(vals.reduce((a, b) => a + b, 0));
-        if (upper === 'MEAN' || upper === 'AVG') return String(vals.reduce((a, b) => a + b, 0) / vals.length);
-        if (upper === 'MIN') return String(Math.min(...vals));
-        return String(Math.max(...vals));
-      });
+      expr = expandAggregates(expr, evalCell);
 
       // Reject bare unconsumed range refs
-      if (RANGE_REF_RE.test(expr)) {
-        RANGE_REF_RE.lastIndex = 0;
-      }
+      RANGE_REF_RE.lastIndex = 0;
+      if (RANGE_REF_RE.test(expr)) throw new Error('#REF!');
 
       // Replace single cell references A1..E45, $A$1, $A1, A$1
       expr = expr.replace(CELL_REF_RE, (m, _ac, _col, _ar, _row, offset: number, str: string) => {
         const prev = offset > 0 ? str[offset - 1] : '';
-        if (/[a-zA-Z_]/.test(prev)) return m;
+        if (/[a-zA-Z_]/.test(prev) || (/\d/.test(prev) && /^[eE]\d/.test(str.slice(offset)))) return m;
         const ref = parseCellRef(m);
         if (!ref) return m;
         const v = sheetNumber(evalCell(ref.r, ref.c));
@@ -629,22 +671,12 @@ export function evalSpreadsheetConstant(raw: string, grid: string[][]): number |
   const snapshot = evaluateSpreadsheet(grid);
   try {
     let expr = preprocessSheetImplicitMul(trimmed);
-    expr = expr.replace(/\b(SUM|MEAN|AVG|MIN|MAX)\(([^()]+)\)/gi, (_, fn: string, range: string) => {
-      const coords = expandRange(range);
-      if (coords.length === 0) throw new Error('Invalid range');
-      const vals = coords
-        .map(({ r, c }) => sheetNumber(snapshot[r]?.[c]))
-        .filter((v): v is number => typeof v === 'number' && Number.isFinite(v));
-      if (vals.length === 0) return '0';
-      const upper = fn.toUpperCase();
-      if (upper === 'SUM') return String(vals.reduce((a, b) => a + b, 0));
-      if (upper === 'MEAN' || upper === 'AVG') return String(vals.reduce((a, b) => a + b, 0) / vals.length);
-      if (upper === 'MIN') return String(Math.min(...vals));
-      return String(Math.max(...vals));
-    });
+    expr = expandAggregates(expr, (r, c) => snapshot[r]?.[c]);
+    RANGE_REF_RE.lastIndex = 0;
+    if (RANGE_REF_RE.test(expr)) return '#REF!';
     expr = expr.replace(CELL_REF_RE, (m, _ac, _col, _ar, _row, offset: number, str: string) => {
       const prev = offset > 0 ? str[offset - 1] : '';
-      if (/[a-zA-Z_]/.test(prev)) return m;
+      if (/[a-zA-Z_]/.test(prev) || (/\d/.test(prev) && /^[eE]\d/.test(str.slice(offset)))) return m;
       const ref = parseCellRef(m);
       if (!ref) return m;
       const v = sheetNumber(snapshot[ref.r]?.[ref.c]);
@@ -716,7 +748,7 @@ export interface InequalitySolution {
   interval: string;
   algebraic: string;
   roots: number[];
-  kind: 'INTERVAL' | 'ALL_REAL' | 'NO_SOLUTION' | 'POINT';
+  kind: 'INTERVAL' | 'ALL_REAL' | 'NO_SOLUTION' | 'POINT' | 'ERROR';
 }
 
 export function solvePolyInequalityDetailed(
@@ -739,7 +771,12 @@ export function solvePolyInequalityDetailed(
       : { interval: '∅', algebraic: 'No Solution', roots: [], kind: 'NO_SOLUTION' };
   }
 
-  const rootsInfo = solvePolynomial(trimmed, 'DEG');
+  let rootsInfo: ReturnType<typeof solvePolynomial>;
+  try {
+    rootsInfo = solvePolynomial(trimmed, 'DEG');
+  } catch {
+    return { interval: '—', algebraic: 'Math ERROR: roots could not be verified', roots: [], kind: 'ERROR' };
+  }
   const realRoots: number[] = [];
   for (const r of rootsInfo) {
     if (!r.isComplex) {
@@ -751,11 +788,10 @@ export function solvePolyInequalityDetailed(
   }
   realRoots.sort((a, b) => a - b);
 
-  const evalPoly = (x: number) =>
-    trimmed.reduce((acc, c, idx) => acc + c * Math.pow(x, trimmed.length - 1 - idx), 0);
-
-  // Each probe is strictly between roots, so only its sign matters.
-  const check = (val: number) => op === '>' || op === '>=' ? val > 0 : val < 0;
+  // The sign at +infinity is the leading sign. Crossing a root changes
+  // it once per multiplicity. This avoids probes that round back to an endpoint.
+  const real = rootsInfo.filter(r => !r.isComplex).map(r => r.raw.re);
+  const wantPositive = op === '>' || op === '>=';
 
   const bounds = [-Infinity, ...realRoots, Infinity];
   const rawSegments: { lo: number; hi: number }[] = [];
@@ -763,16 +799,9 @@ export function solvePolyInequalityDetailed(
   for (let i = 0; i < bounds.length - 1; i++) {
     const lo = bounds[i];
     const hi = bounds[i + 1];
-    const testX =
-      lo === -Infinity && hi === Infinity
-        ? 0
-        : lo === -Infinity
-          ? hi - 1
-          : hi === Infinity
-            ? lo + 1
-            : (lo + hi) / 2;
-
-    if (check(evalPoly(testX))) {
+    const crossings = real.filter(x => x >= hi || Math.abs(x - hi) <= 1e-12 * Math.abs(hi)).length;
+    const positive = hi === Infinity ? trimmed[0] > 0 : (trimmed[0] > 0) !== (crossings % 2 === 1);
+    if (positive === wantPositive) {
       // Merge adjacent intervals if inclusive (e.g. x² ≥ 0 => (-∞, 0] ∪ [0, ∞) => All Real Numbers)
       if (inclusive && rawSegments.length > 0 && rawSegments[rawSegments.length - 1].hi === lo) {
         rawSegments[rawSegments.length - 1].hi = hi;

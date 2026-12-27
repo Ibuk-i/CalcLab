@@ -12,7 +12,6 @@ math.import({
   factorial: (n: number) => Number.isInteger(n) && n >= 0 && n <= 69 ? factorial(n) : NaN,
 }, { override: true });
 
-const EPS = 1e-12;
 
 export function cleanZero(n: number): number {
   return Math.abs(n) < 1e-99 ? 0 : n;
@@ -130,20 +129,21 @@ export function tryMixedFraction(n: number): { text: string; latex: string } | u
  * Serialize/deserialize VariableScope safely so Complex numbers survive localStorage.
  */
 export function serializeScope(scope: VariableScope): string {
-  return JSON.stringify(scope, (_key, value) => {
-    if (math.isComplex(value)) {
-      const c = value as Complex;
-      return { __type: 'Complex', re: c.re, im: c.im };
-    }
-    if (math.isUnit(value)) {
-      return { __type: 'Unit', expr: (value as Unit).format({ precision: 12 }) };
-    }
-    return value;
-  });
+  // mathjs values supply their own toJSON, which runs before a JSON replacer.
+  return JSON.stringify(scope);
 }
 
 export function deserializeScope(raw: string): VariableScope {
-  const parsed = JSON.parse(raw, (_key, value) => {
+  // mathjs 15 declares reviver as a factory, but exports the JSON.parse callback.
+  const revive: (key: string, value: unknown) => unknown = math.reviver;
+  const parsed = JSON.parse(raw, (key, value) => {
+    if (value && typeof value === 'object' && ['Complex', 'Unit', 'DenseMatrix'].includes(value.mathjs)) {
+      try {
+        return revive(key, value);
+      } catch {
+        return 0;
+      }
+    }
     if (value && typeof value === 'object' && '__type' in value) {
       if (value.__type === 'Complex' && typeof value.re === 'number' && typeof value.im === 'number') {
         return math.complex(value.re, value.im);
@@ -158,7 +158,11 @@ export function deserializeScope(raw: string): VariableScope {
     }
     return value;
   });
-  return (parsed && typeof parsed === 'object' ? parsed : {}) as VariableScope;
+  if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) return {};
+  return Object.fromEntries(Object.entries(parsed).filter(([name, value]) =>
+    /^(Ans|[A-FMxy])$/.test(name) && (Number.isFinite(value) || math.isComplex(value) ||
+      math.isUnit(value) || math.isMatrix(value) || Array.isArray(value))));
+
 }
 
 function gcd(a: number, b: number): number {
@@ -212,6 +216,10 @@ function replacePhasorOperator(expr: string): string {
         }
         depth--;
       } else if (depth === 0 && /[+\-*/^,=]/.test(ch)) {
+        if (/[eE]/.test(result[leftStart - 1]) && /[0-9.]/.test(result[leftStart - 2])) {
+          leftStart--;
+          continue;
+        }
         // Allow unary minus only at start or after operator
         if (ch === '-' && (leftStart === 0 || /[+\-*/^(,=]/.test(result[leftStart - 1]))) {
           leftStart--;
@@ -233,10 +241,11 @@ function replacePhasorOperator(expr: string): string {
       else if (ch === ')' || ch === ']') {
         if (depth === 0) break;
         depth--;
-      } else if (depth === 0 && /[+*/^,=]/.test(ch)) {
-        break;
-      } else if (depth === 0 && ch === '-' && rightEnd > idx + 1 && !/[eE(]/.test(result[rightEnd - 1])) {
-        break;
+      } else if (depth === 0 && /[+\-*/^,=]/.test(ch)) {
+        const sign = ch === '-' || ch === '+';
+        const unary = !result.slice(idx + 1, rightEnd).trim();
+        const exponent = /[eE]/.test(result[rightEnd - 1]) && /[0-9.]/.test(result[rightEnd - 2]);
+        if (!sign || (!unary && !exponent)) break;
       }
       rightEnd++;
     }
@@ -245,7 +254,10 @@ function replacePhasorOperator(expr: string): string {
     const rightOp = result.slice(idx + 1, rightEnd).trim();
     if (!leftOp || !rightOp) break;
 
-    const replacement = `phasor(${leftOp}, ${rightOp})`;
+    const suffix = rightOp.match(/(°|rad)$/i);
+    const fn = suffix ? (suffix[1] === '°' ? 'polarDegrees' : 'polarRadians') : 'phasor';
+    const angle = suffix ? rightOp.slice(0, suffix.index).trim() : rightOp;
+    const replacement = `${fn}(${leftOp}, ${angle})`;
     result = result.slice(0, leftStart) + replacement + result.slice(rightEnd);
     idx = result.indexOf('∠', leftStart + replacement.length);
   }
@@ -269,20 +281,19 @@ function buildScope(
   extraScope: VariableScope,
   formulas: CustomFormula[] = []
 ): Record<string, unknown> {
-  const toRad = (x: number) => (angleUnit === 'DEG' ? (x * Math.PI) / 180 : x);
   const fromRad = (x: number) => (angleUnit === 'DEG' ? (x * 180) / Math.PI : x);
 
   // Reduce exact quarter turns before evaluating to avoid sin(π) noise
   // and the large finite approximation that JS returns for tan(π/2).
-  const trig = (x: number, fn: 'sin' | 'cos' | 'tan') => {
-    if (Math.abs(x) >= (angleUnit === 'DEG' ? 9e9 : 157079632.7)) return NaN;
-    const turns = x / (angleUnit === 'DEG' ? 90 : Math.PI / 2);
+  const trig = (x: number, fn: 'sin' | 'cos' | 'tan', unit = angleUnit) => {
+    if (Math.abs(x) >= (unit === 'DEG' ? 9e9 : 157079632.7)) return NaN;
+    const turns = x / (unit === 'DEG' ? 90 : Math.PI / 2);
     if (Number.isInteger(turns)) {
       const i = ((turns % 4) + 4) % 4;
       if (fn === 'tan') return i % 2 ? NaN : 0;
       return [0, 1, 0, -1][(i + (fn === 'cos' ? 1 : 0)) % 4];
     }
-    return Math[fn](toRad(x));
+    return Math[fn](unit === 'DEG' ? x * Math.PI / 180 : x);
   };
 
   const scope: Record<string, unknown> = {
@@ -320,6 +331,8 @@ function buildScope(
       if (r < 0 || ![r, theta].every(Number.isFinite)) return NaN;
       return new CoordinatePair(false, r * trig(theta, 'cos'), r * trig(theta, 'sin'));
     },
+    polarDegrees: (r: number, theta: number) => math.complex(r * trig(theta, 'cos', 'DEG'), r * trig(theta, 'sin', 'DEG')),
+    polarRadians: (r: number, theta: number) => math.complex(r * trig(theta, 'cos', 'RAD'), r * trig(theta, 'sin', 'RAD')),
     phasor: (r: number, theta: number) => math.complex(r * trig(theta, 'cos'), r * trig(theta, 'sin')),
     arg: (z: number | Complex) => fromRad(Number(math.arg(z as Complex))),
     Arg: (z: number | Complex) => fromRad(Number(math.arg(z as Complex))),
@@ -342,6 +355,7 @@ function buildScope(
     try {
       const compiled = math.compile(prepareUnitAwareExpr(f.body, allParamNames));
       scope[f.name] = (...args: unknown[]) => {
+        if (args.length !== f.params.length) throw new RangeError('Wrong formula argument count');
         const localScope: Record<string, unknown> = { ...scope };
         f.params.forEach((p, idx) => {
           localScope[p] = args[idx] ?? 0;
@@ -707,10 +721,13 @@ export function normalizeOperators(expr: string): string {
     .replace(/⁻¹/g, '^(-1)')
     .replace(/²/g, '^2')
     .replace(/³/g, '^3')
-    .replace(/°/g, '')
     .replace(/</g, '∠');
 
-  s = replacePhasorOperator(s);
+  // The DMS key separates degrees, minutes and seconds. A leading sign
+  // applies to the entire angle, including -0°30°.
+  s = s.replace(/(\d+)°(\d+(?:\.\d+)?)°(?:(\d+(?:\.\d+)?)°)?/g,
+    (_, degrees, minutes, seconds) => `(${degrees}+${minutes}/60+${seconds ?? 0}/3600)°`);
+  s = replacePhasorOperator(s).replace(/°/g, '');
   return replaceImaginaryJ(s);
 }
 
@@ -833,8 +850,8 @@ export function formatComplexDual(
   polarText: string;
   polarLatex: string;
 } {
-  const re = cleanZero(c.re);
-  const im = cleanZero(c.im);
+  const re = Math.abs(c.re) <= Number.EPSILON * Math.abs(c.im) ? 0 : cleanZero(c.re);
+  const im = Math.abs(c.im) <= Number.EPSILON * Math.abs(c.re) ? 0 : cleanZero(c.im);
   const reStr = formatNum(re, 7);
   const absImStr = formatNum(Math.abs(im), 7);
 
@@ -1041,7 +1058,7 @@ export function evaluateExpression(
     if (math.isComplex(val)) {
       const c = val as Complex;
       if (!(Math.abs(c.re) < 1e100 && Math.abs(c.im) < 1e100)) return mathError();
-      const hasIm = Math.abs(c.im) >= EPS;
+      const hasIm = Math.abs(cleanZero(c.im)) > Number.EPSILON * Math.abs(c.re);
       if (hasIm || mode === 'COMPLEX' || forcedFormat) {
         const dual = formatComplexDual(c, angleUnit);
         const primaryPolar = forcedFormat === 'polar';

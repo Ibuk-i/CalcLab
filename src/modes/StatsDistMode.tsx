@@ -237,7 +237,7 @@ export const StatisticsPanel: React.FC = () => {
       Q: (t: number) => stdNormalQ(Number(t)),
       R: (t: number) => stdNormalR(Number(t)),
       ln: (v: number) => math.log(Number(v)),
-      log: (v: number, b?: number) => (b !== undefined ? math.log(Number(v), Number(b)) : math.log10(Number(v))),
+      log: (base: number, value?: number) => value === undefined ? math.log10(base) : base > 0 && base !== 1 ? math.log(value, base) : NaN,
       yhat: (x: number) => {
         if (!regRes || 'error' in regRes) throw new Error('No regression');
         const y = estimateYHat(regRes, Number(x));
@@ -813,24 +813,24 @@ export const DistributionPanel: React.FC = () => {
       return { value: formatNum(invNormalCD(a, c, b), 10) };
     }
     if (dist === 'BINOM_PD' || dist === 'BINOM_CD') {
-      if (!p2.trim() || !p3.trim() || !p1.trim() || !Number.isFinite(b) || !Number.isInteger(b) || b < 0 || !Number.isFinite(c) || c < 0 || c > 1) {
+      if (!p2.trim() || !p3.trim() || !p1.trim() || !Number.isFinite(b) || !Number.isSafeInteger(b) || b < 0 || !Number.isFinite(c) || c < 0 || c > 1) {
         return { error: 'Math ERROR: N ≥ 0 int, 0 ≤ p ≤ 1' };
       }
-      if (!Number.isFinite(a) || !Number.isInteger(a) || a < 0 || a > b) {
+      if (!Number.isFinite(a) || !Number.isSafeInteger(a) || a < 0 || a > b) {
         return { error: 'Range ERROR: 0 ≤ x ≤ N integer' };
       }
       const val = dist === 'BINOM_PD' ? binomialPD(a, b, c) : binomialCD(a, b, c);
-      return { value: formatNum(val, 10) };
+      return Number.isFinite(val) ? { value: formatNum(val, 10) } : { error: 'Range ERROR: values too large' };
     }
     // POISS_PD / POISS_CD
     if (!p1.trim() || !p2.trim() || !Number.isFinite(b) || b <= 0) {
       return { error: 'Math ERROR: λ > 0 required' };
     }
-    if (!Number.isFinite(a) || !Number.isInteger(a) || a < 0) {
+    if (!Number.isFinite(a) || !Number.isSafeInteger(a) || a < 0) {
       return { error: 'Range ERROR: x ≥ 0 integer' };
     }
     const val = dist === 'POISS_PD' ? poissonPD(a, b) : poissonCD(a, b);
-    return { value: formatNum(val, 10) };
+    return Number.isFinite(val) ? { value: formatNum(val, 10) } : { error: 'Range ERROR: values too large' };
   }, [dist, p1, p2, p3, p4]);
 
   // Evaluate List mode P column for Binomial / Poisson (manual pp. 32–33)
@@ -843,20 +843,20 @@ export const DistributionPanel: React.FC = () => {
       if (raw.trim() === '' || !paramsReady) return '';
       const x = Number(raw);
       if (dist === 'BINOM_PD' || dist === 'BINOM_CD') {
-        if (!Number.isFinite(nOrLambda) || !Number.isInteger(nOrLambda) || nOrLambda < 0 || !Number.isFinite(pVal) || pVal < 0 || pVal > 1) {
+        if (!Number.isFinite(nOrLambda) || !Number.isSafeInteger(nOrLambda) || nOrLambda < 0 || !Number.isFinite(pVal) || pVal < 0 || pVal > 1) {
           return 'ERROR';
         }
-        if (!Number.isFinite(x) || !Number.isInteger(x) || x < 0 || x > nOrLambda) {
+        if (!Number.isFinite(x) || !Number.isSafeInteger(x) || x < 0 || x > nOrLambda) {
           return 'ERROR';
         }
         const res = dist === 'BINOM_PD' ? binomialPD(x, nOrLambda, pVal) : binomialCD(x, nOrLambda, pVal);
-        return formatNum(res, 10);
+        return Number.isFinite(res) ? formatNum(res, 10) : 'ERROR';
       }
       // Poisson
       if (!Number.isFinite(nOrLambda) || nOrLambda <= 0) return 'ERROR';
-      if (!Number.isFinite(x) || !Number.isInteger(x) || x < 0) return 'ERROR';
+      if (!Number.isFinite(x) || !Number.isSafeInteger(x) || x < 0) return 'ERROR';
       const res = dist === 'POISS_PD' ? poissonPD(x, nOrLambda) : poissonCD(x, nOrLambda);
-      return formatNum(res, 10);
+      return Number.isFinite(res) ? formatNum(res, 10) : 'ERROR';
     });
   }, [useList, dist, xList, p2, p3]);
 

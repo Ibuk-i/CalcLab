@@ -6,9 +6,9 @@ export function buildRangeXList(
   stepStr: string,
   maxRows: number,
 ): { list: string[]; error?: string } {
-  const s = Number(startStr)
-  const e = Number(endStr)
-  const st = Number(stepStr)
+  const s = Number(startStr.replaceAll('−', '-'))
+  const e = Number(endStr.replaceAll('−', '-'))
+  const st = Number(stepStr.replaceAll('−', '-'))
   if (
     !startStr.trim() ||
     !endStr.trim() ||

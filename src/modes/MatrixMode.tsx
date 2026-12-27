@@ -13,6 +13,8 @@ import {
 } from 'lucide-react';
 import {
   evaluateMatrixExpression,
+  scaledSystem,
+  storedCell,
   type MatrixBank,
   type MatrixEvalOutcome,
   type MatrixOptnAction,
@@ -64,7 +66,7 @@ const clampDim = (n: number): number => Math.max(1, Math.min(4, Math.round(n)));
 
 const resizeGrid = (prev: string[][], rows: number, cols: number): string[][] =>
   Array.from({ length: rows }, (_, r) =>
-    Array.from({ length: cols }, (_, c) => prev[r]?.[c] ?? '')
+    Array.from({ length: cols }, (_, c) => typeof prev[r]?.[c] === 'string' ? prev[r][c] : '')
   );
 
 function getDefaultBank(): MatrixBank {
@@ -343,35 +345,24 @@ export const MatrixPanel: React.FC<MatrixPanelProps> = ({
           (op === 'SOLVE' ? ', b = ' + JSON.stringify(rhsVec.slice(0, mat.rows)) : ''),
       });
       try {
-        const A = math.matrix(parseMatrixCells(mat.cells, angleUnit));
-        if (op === 'SOLVE' || op === 'INV') {
-          // Scale rows before checking rank so tiny, well-conditioned matrices work.
-          const scaled = A.toArray() as { re: number; im: number }[][];
-          const normalized = scaled.map(row => {
-            const scale = Math.max(...row.map(z => Math.hypot(z.re, z.im)));
-            if (!scale) throw new Error('Singular matrix');
-            return row.map(z => math.complex(z.re / scale, z.im / scale));
-          });
-          const detVal = math.det(math.matrix(normalized));
-          const detAbs = math.isComplex(detVal)
-            ? Math.hypot(detVal.re, detVal.im)
-            : Math.abs(Number(detVal));
-          // mathjs lusolve can return bogus values for singular systems, so guard via det
-          if (!Number.isFinite(detAbs) || detAbs <= Number.EPSILON * mat.rows) {
-            setError(SINGULAR_ERROR);
-            return;
-          }
+        const data = parseMatrixCells(mat.cells, angleUnit);
+        const A = math.matrix(data);
+        const system = op === 'SOLVE' || op === 'INV' ? scaledSystem(data) : null;
+        if (system?.singular) {
+          setError(SINGULAR_ERROR);
+          return;
         }
 
-        const toStored = (grid: MatrixResultCell[][]): StoredMatrix => ({
+        const toStored = (grid: ReturnType<typeof formatMatrixResult>): StoredMatrix => ({
           rows: grid.length,
           cols: grid[0]?.length ?? 0,
-          cells: grid.map((row) => row.map((cell) => cell.rect.replace(/\s+/g, ''))),
+          cells: grid.map((row) => row.map((cell) => storedCell(cell.real, cell.imag))),
         });
 
-        if (op === 'SOLVE') {
-          const bCol = parseColumnVector(rhsVec.slice(0, mat.rows), angleUnit).map((v) => [v]);
-          const grid = formatMatrixResult(math.lusolve(A, math.matrix(bCol)), angleUnit);
+        if (op === 'SOLVE' && system) {
+          const bCol = parseColumnVector(rhsVec.slice(0, mat.rows), angleUnit).map((v, i) =>
+            [math.complex(v.re / system.scales[i], v.im / system.scales[i])]);
+          const grid = formatMatrixResult(math.lusolve(math.matrix(system.normalized), math.matrix(bCol)), angleUnit);
           setSolverResult({
             op,
             label: `${solveSlot}·x = b`,
@@ -385,7 +376,7 @@ export const MatrixPanel: React.FC<MatrixPanelProps> = ({
             op,
             label: `Det(${solveSlot})`,
             cell,
-            stored: { rows: 1, cols: 1, cells: [[cell.rect.replace(/\s+/g, '')]] },
+            stored: { rows: 1, cols: 1, cells: [[storedCell(cell.real, cell.imag)]] },
           });
         } else if (op === 'INV') {
           const grid = formatMatrixResult(math.inv(A), angleUnit);

@@ -34,7 +34,7 @@ const BANK_KEY = 'fx991ex_pwa_vector_bank_v1';
 const ANS_KEY = 'fx991ex_pwa_vector_ans_v1';
 
 const resizeVec = (prev: string[], dim: 2 | 3): string[] =>
-  Array.from({ length: dim }, (_, i) => prev[i] ?? '');
+  Array.from({ length: dim }, (_, i) => typeof prev[i] === 'string' ? prev[i] : '');
 
 function getDefaultBank(): VectorBank {
   return {

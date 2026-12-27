@@ -475,8 +475,8 @@ export const GraphPanel: React.FC<GraphPanelProps> = ({
       </div>
 
       {/* Automatic detection pills */}
-      <div className="flex flex-wrap gap-1 text-[10px]">
-        {features.slice(0, 12).map((pt, i) => (
+      <div className="flex flex-wrap gap-1 text-[10px] max-h-28 overflow-y-auto">
+        {features.map((pt, i) => (
           <button
             key={`${pt.kind}-${i}-${pt.label}`}
             type="button"

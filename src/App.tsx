@@ -93,7 +93,7 @@ export function App() {
   const [angleUnit, setAngleUnit] = useState<AngleUnit>(() => {
     try {
       const saved = localStorage.getItem(SETTINGS_STORAGE_KEY);
-      if (saved) return JSON.parse(saved).angleUnit ?? 'DEG';
+      if (saved && JSON.parse(saved).angleUnit === 'RAD') return 'RAD';
     } catch {
       // ignore
     }
@@ -111,6 +111,8 @@ export function App() {
   const [mode, setMode] = useState<CalcMode>('CALCULATE');
   const [shiftActive, setShiftActive] = useState(false);
   const [alphaActive, setAlphaActive] = useState(false);
+  const powerDialog = useRef<HTMLDialogElement>(null);
+  const [resetPrompt, setResetPrompt] = useState(false);
   const [displayFormat, setDisplayFormat] = useState<DisplayFormat>('DEC');
   const [menuOpen, setMenuOpen] = useState(false);
   const [optnOpen, setOptnOpen] = useState(false);
@@ -131,21 +133,24 @@ export function App() {
   const [fxExpr, setFxExpr] = useState<string>(() => {
     try {
       const s = localStorage.getItem(FUNC_STORAGE_KEY);
-      if (s) return JSON.parse(s).fxExpr ?? '';
+      const value = s && JSON.parse(s).fxExpr;
+      if (typeof value === 'string') return value;
     } catch { /* ignore */ }
     return '';
   });
   const [gxExpr, setGxExpr] = useState<string>(() => {
     try {
       const s = localStorage.getItem(FUNC_STORAGE_KEY);
-      if (s) return JSON.parse(s).gxExpr ?? '';
+      const value = s && JSON.parse(s).gxExpr;
+      if (typeof value === 'string') return value;
     } catch { /* ignore */ }
     return '';
   });
   const [hxExpr, setHxExpr] = useState<string>(() => {
     try {
       const s = localStorage.getItem(FUNC_STORAGE_KEY);
-      if (s) return JSON.parse(s).hxExpr ?? '';
+      const value = s && JSON.parse(s).hxExpr;
+      if (typeof value === 'string') return value;
     } catch { /* ignore */ }
     return '';
   });
@@ -175,7 +180,13 @@ export function App() {
   const [history, setHistory] = useState<HistoryEntry[]>(() => {
     try {
       const raw = localStorage.getItem(HISTORY_STORAGE_KEY);
-      if (raw) return JSON.parse(raw) as HistoryEntry[];
+      const entries = raw && JSON.parse(raw);
+      if (Array.isArray(entries)) {
+        return entries.filter(item => item && typeof item.id === 'string' &&
+          typeof item.expression === 'string' && typeof item.resultSummary === 'string' &&
+          ['label', 'polarSummary', 'rectSummary', 'angleUnit'].every(key =>
+            item[key] === undefined || typeof item[key] === 'string')).slice(0, 80);
+      }
     } catch {
       // ignore
     }
@@ -265,13 +276,13 @@ export function App() {
       }
 
       // Route keypad input into any focused mode/overlay input box
-      if (activeInput.insertIntoActive(token)) {
+      if (activeInput.insertIntoActive(token) || !isExpressionMode) {
         return;
       }
 
       setUndoStack((u) => [...u.slice(-29), expression]);
       const finished = committedResult && !committedResult.isError;
-      const continuesAnswer = /^[+−×÷^²³⁻!*/-]/.test(token) || token.startsWith(' to ');
+      const continuesAnswer = /^[+−×÷^²³⁻!*/-]/.test(token) || token.startsWith(' ') || token === '∠';
       const before = finished ? (continuesAnswer ? 'Ans' : '') : expression.slice(0, cursorPos);
       const after = finished ? '' : expression.slice(cursorPos);
       setExpression(before + token + after);
@@ -279,7 +290,7 @@ export function App() {
       setCommittedResult(null);
       setDisplayFormat('DEC');
     },
-    [cursorPos, expression, committedResult, activeInput]
+    [cursorPos, expression, committedResult, activeInput, isExpressionMode]
   );
 
   const evaluatedScope = useRef<VariableScope>({});
@@ -313,11 +324,13 @@ export function App() {
     const next = angleUnit === 'DEG' ? 'RAD' : 'DEG';
     setAngleUnit(next);
     if (isExpressionMode && committedResult) handleEvaluate(evaluatedScope.current, next);
+    else if (committedResult) setCommittedResult(null);
   }, [angleUnit, isExpressionMode, committedResult, handleEvaluate]);
 
   const handleAction = useCallback(
     (
       action:
+        | 'RESET' | 'OFF' | 'FACT' | 'DMS'
         | 'EVAL'
         | 'DEL'
         | 'AC'
@@ -346,13 +359,26 @@ export function App() {
       setAlphaActive(false);
 
       switch (action) {
+        case 'RESET':
+        case 'OFF':
+          setResetPrompt(action === 'RESET');
+          powerDialog.current?.showModal();
+          break;
+        case 'DMS':
+          if (!isExpressionMode || !committedResult || committedResult.isError) insertToken('°');
+          else setDisplayFormat(prev => prev === 'DMS' ? 'DEC' : 'DMS');
+          break;
+        case 'FACT':
+          if (isExpressionMode && committedResult && !committedResult.isError)
+            setDisplayFormat(prev => prev === 'FACT' ? 'DEC' : 'FACT');
+          break;
         case 'EVAL':
           if (activeInput.submitActive()) return;
           if (modeBridgeRef.current.eval?.()) return;
-          handleEvaluate();
+          if (isExpressionMode) handleEvaluate();
           break;
         case 'DEL':
-          if (activeInput.backspaceActive()) return;
+          if (activeInput.backspaceActive() || !isExpressionMode) return;
           if (cursorPos > 0) {
             setCommittedResult(null);
             setUndoStack((u) => [...u.slice(-29), expression]);
@@ -361,7 +387,7 @@ export function App() {
           }
           break;
         case 'UNDO':
-          if (activeInput.undoActive()) return;
+          if (activeInput.undoActive() || !isExpressionMode) return;
           if (undoStack.length > 0) {
             setCommittedResult(null);
             const prevExpr = undoStack[undoStack.length - 1];
@@ -379,7 +405,7 @@ export function App() {
           if (varInspectorMode) { setVarInspectorMode(null); return; }
           if (solveCalcMode) { setSolveCalcMode(null); return; }
           if (modeBridgeRef.current.ac?.()) return;
-          if (activeInput.clearActiveValue()) return;
+          if (activeInput.clearActiveValue() || !isExpressionMode) return;
           setUndoStack((u) => [...u.slice(-29), expression]);
           setExpression('');
           setCursorPos(0);
@@ -449,16 +475,17 @@ export function App() {
           toggleAngle();
           break;
         case 'LEFT':
-          if (activeInput.moveActiveCursor(-1)) return;
+          if (activeInput.moveActiveCursor(-1) || !isExpressionMode) return;
           setCommittedResult(null);
           setCursorPos((p) => Math.max(0, p - 1));
           break;
         case 'RIGHT':
-          if (activeInput.moveActiveCursor(1)) return;
+          if (activeInput.moveActiveCursor(1) || !isExpressionMode) return;
           setCommittedResult(null);
           setCursorPos((p) => Math.min(expression.length, p + 1));
           break;
         case 'UP':
+          if (!isExpressionMode) return;
           if (history.length > 0) {
             setCommittedResult(null);
             const nextIdx = Math.min(history.length - 1, historyNavIdx + 1);
@@ -469,6 +496,7 @@ export function App() {
           }
           break;
         case 'DOWN':
+          if (!isExpressionMode) return;
           if (historyNavIdx > 0) {
             setCommittedResult(null);
             const nextIdx = historyNavIdx - 1;
@@ -487,12 +515,14 @@ export function App() {
           if (menuOpen) setMenuOpen(false);
           else if (activeInput.submitActive()) return;
           else if (modeBridgeRef.current.eval?.()) return;
-          else handleEvaluate();
+          else if (isExpressionMode) handleEvaluate();
           break;
       }
     },
     [
       activeInput,
+      insertToken,
+      isExpressionMode,
       handleEvaluate,
       toggleAngle,
       cursorPos,
@@ -650,7 +680,7 @@ export function App() {
     setHistoryNavIdx(-1);
   };
 
-  const useCalculationValue = (value: string) => {
+  const loadCalculationValue = (value: string) => {
     setMode('CALCULATE');
     replaceExpression(value);
   };
@@ -704,7 +734,7 @@ export function App() {
           scope={scope}
           history={history}
           onSettings={() => setAiSettingsOpen(true)}
-          onUseResult={useCalculationValue}
+          onUseResult={loadCalculationValue}
           angleUnit={angleUnit}
           onSaveFormula={(f) => {
             const exists = formulas.some((p) => p.id === f.id);
@@ -761,6 +791,34 @@ export function App() {
     <OpenAiSettings.Provider value={() => setAiSettingsOpen(true)}>
     <div className="min-h-dvh w-full flex flex-col items-center p-2 sm:p-4">
       <div className="w-full max-w-[440px] my-auto flex flex-col gap-3 rounded-2xl border cl-app-shell p-3 sm:p-4">
+        <dialog ref={powerDialog} onKeyDown={event => event.stopPropagation()}
+          aria-label={resetPrompt ? 'Reset calculation' : 'Calculator asleep'}
+          className="m-auto w-[min(90vw,22rem)] rounded-xl bg-lab-screen p-5 text-lab-ink backdrop:bg-black/90">
+          {resetPrompt && <>
+            <h2 className="font-semibold">Reset calculation?</h2>
+            <p className="my-3 text-sm">Clear the expression, Ans and variables, then return to Calculate in DEG. History, saved formulas, matrix and vector banks, and AI settings stay on this device.</p>
+          </>}
+          <div className="flex justify-end gap-3">
+            <button type="button" autoFocus className="rounded-lg bg-lab-action px-4 py-2"
+              onClick={() => powerDialog.current?.close()}>{resetPrompt ? 'Cancel' : 'ON'}</button>
+            {resetPrompt && <button type="button" className="rounded-lg border border-lab-ink px-4 py-2"
+              onClick={() => {
+                powerDialog.current?.close();
+                loadCalculationValue('');
+                setScope({ Ans: 0, A: 0, B: 0, C: 0, D: 0, E: 0, F: 0, x: 0, y: 0, M: 0 });
+                setUndoStack([]);
+                setAngleUnit('DEG');
+                setSolveCalcMode(null);
+                setHistoryOpen(false);
+                setMenuOpen(false);
+                setOptnOpen(false);
+                setVarInspectorMode(null);
+                setConstOpen(false);
+                setConvOpen(false);
+                setUnitBarOpen(false);
+              }}>Reset</button>}
+          </div>
+        </dialog>
         {/* Brand Header */}
         <div className="flex items-center justify-between gap-2 px-1 select-none">
           <div className="flex items-baseline gap-2 min-w-0">
@@ -808,8 +866,8 @@ export function App() {
             history={history}
             historyOpen={historyOpen}
             onToggleHistory={() => setHistoryOpen((o) => !o)}
-            onSelectHistory={useCalculationValue}
-            onSelectResult={useCalculationValue}
+            onSelectHistory={loadCalculationValue}
+            onSelectResult={loadCalculationValue}
             onUpdateHistoryLabel={(id, label) =>
               setHistory((prev) => prev.map((h) => (h.id === id ? { ...h, label } : h)))
             }

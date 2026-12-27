@@ -1,6 +1,6 @@
 import React, { useState } from 'react';
 import { Pencil, Play, Plus, Trash2, ArrowUpRight, Check, X } from 'lucide-react';
-import { evaluateExpression } from '../engine/mathEngine';
+import { evaluateExpression, math, normalizeOperators } from '../engine/mathEngine';
 import type { AngleUnit, CustomFormula, HistoryEntry, VariableScope } from '../engine/types';
 import { SmartFormulaFinder } from '../components/SmartFormulaFinder';
 import { FixPill } from '../components/StepsDrawer';
@@ -63,6 +63,10 @@ export const FormulasPanel: React.FC<FormulasPanelProps> = ({
       setFormError('Name must be a valid identifier (e.g. par, vdiv)');
       return;
     }
+    if (formulas.some(f => f.id !== editingId && f.name === cleanName)) {
+      setFormError('That formula name is already in use.');
+      return;
+    }
     const params = paramsStr
       .split(',')
       .map((p) => p.trim())
@@ -71,11 +75,27 @@ export const FormulasPanel: React.FC<FormulasPanelProps> = ({
       setFormError('Params must be comma-separated identifiers (e.g. a, b)');
       return;
     }
+    if (new Set(params).size !== params.length) {
+      setFormError('Each parameter needs a different name.');
+      return;
+    }
     if (!body.trim()) {
       setFormError('Formula body cannot be empty');
       return;
     }
 
+    try {
+      const tree = math.parse(normalizeOperators(body));
+      tree.traverse(node => {
+        if (math.isAssignmentNode(node) || math.isFunctionAssignmentNode(node) ||
+          math.isBlockNode(node) || (math.isFunctionNode(node) && node.fn.name === cleanName)) {
+          throw new Error();
+        }
+      });
+    } catch {
+      setFormError('Enter one valid expression without assignments or self-references.');
+      return;
+    }
     onSaveFormula({
       id: editingId === 'NEW' ? `formula-${Date.now()}` : editingId!,
       name: cleanName,

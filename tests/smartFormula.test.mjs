@@ -86,4 +86,8 @@ test('save and reload preserve built-ins, avoid collisions, and need no network'
   assert.deepEqual(loaded.slice(0, 2), DEFAULT_FORMULAS);
   assert.notEqual(formulaName('Voltage divider', loaded), name);
   assert.equal(evaluateExpression(name + '(12,100,200)', 'DEG', 'CALCULATE', {}, loaded).rawValue, 8);
+  saveFormulas([formula]);
+  assert.deepEqual(loadFormulas(), [formula]);
+  saveFormulas([null, {}, formula]);
+  assert.deepEqual(loadFormulas(), [formula]);
 });

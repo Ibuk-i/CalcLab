@@ -23,17 +23,14 @@ export function loadFormulas(): CustomFormula[] {
   try {
     const raw = localStorage.getItem(FORMULAS_STORAGE_KEY);
     if (raw) {
-      const parsed = JSON.parse(raw) as CustomFormula[];
-      if (Array.isArray(parsed)) {
-        // An empty stored list means the user deleted everything — respect it.
-        if (parsed.length === 0) return [];
-        // Merge missing built-in defaults non-destructively for existing users.
-        const names = new Set(parsed.map((f) => f?.name));
-        const merged = [...parsed];
-        for (const def of DEFAULT_FORMULAS) {
-          if (!names.has(def.name)) merged.unshift(def);
-        }
-        return merged;
+      const entries = JSON.parse(raw);
+      if (Array.isArray(entries)) {
+        const parsed: CustomFormula[] = entries.filter(f => f && typeof f.id === 'string' &&
+          typeof f.name === 'string' && typeof f.body === 'string' &&
+          Array.isArray(f.params) && f.params.every((x: unknown) => typeof x === 'string') &&
+          (f.description === undefined || typeof f.description === 'string'));
+        // Seed only on first use. Deleted defaults must stay deleted on reload.
+        return entries.length && !parsed.length ? DEFAULT_FORMULAS : parsed;
       }
     }
   } catch {
