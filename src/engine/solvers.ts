@@ -59,7 +59,7 @@ export interface MatrixResultCell {
   isComplex: boolean;
 }
 
-export function formatMatrixResult(mat: unknown, angleUnit: AngleUnit): MatrixResultCell[][] {
+export function formatMatrixResult(mat: unknown, angleUnit: AngleUnit): (MatrixResultCell & { real: number; imag: number })[][] {
   const arr = (math.isMatrix(mat) ? mat.toArray() : mat) as unknown[];
   const rows = Array.isArray(arr[0]) ? (arr as unknown[][]) : [arr];
   return rows.map((row) =>
@@ -69,6 +69,7 @@ export function formatMatrixResult(mat: unknown, angleUnit: AngleUnit): MatrixRe
         const hasIm = Math.abs(c.im) > 1e-10;
         const dual = formatComplexDual(c, angleUnit);
         return {
+          real: c.re, imag: c.im,
           rect: dual.rectText,
           polar: dual.polarText,
           isComplex: hasIm,
@@ -76,6 +77,7 @@ export function formatMatrixResult(mat: unknown, angleUnit: AngleUnit): MatrixRe
       }
       const n = cleanZero(Number(entry));
       return {
+        real: Number(entry), imag: 0,
         rect: formatNum(n, 6),
         polar: `${formatNum(Math.abs(n), 6)} ∠ ${n < 0 ? (angleUnit === 'DEG' ? '180°' : '3.1416 rad') : angleUnit === 'DEG' ? '0°' : '0 rad'}`,
         isComplex: false,

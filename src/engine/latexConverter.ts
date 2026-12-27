@@ -424,15 +424,16 @@ export function exprToLatex(expr: string, cursorPos?: number): string {
   return cursorPos === undefined ? latex : insertCursor(latex, cursorPos);
 }
 
-export function renderKatexHtml(latex: string, displayMode = false): string {
+export function renderKatexHtml(latex: string, displayMode = false, external = false): string {
   try {
     return katex.renderToString(latex, {
       displayMode,
       throwOnError: false,
       strict: false,
-      trust: (ctx) => ctx.command === '\\htmlClass' || ctx.command === '\\htmlData',
+      ...(external ? { maxSize: 12, maxExpand: 250 } : {}),
+      trust: (ctx) => !external && (ctx.command === '\\htmlClass' || ctx.command === '\\htmlData'),
     });
   } catch {
-    return latex;
+    return external ? '' : latex;
   }
 }

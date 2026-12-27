@@ -1,4 +1,5 @@
 import { buildRangeXList } from '../engine/panelMath';
+import { CoefficientFix } from '../components/StepsDrawer';
 import React, { useMemo, useState } from 'react';
 import { Play, Plus, Trash2 } from 'lucide-react';
 import { evaluateExpression } from '../engine/mathEngine';
@@ -206,7 +207,15 @@ export const TablePanel: React.FC<TablePanelProps> = ({
         </button>
       </div>
 
-      {rangeError && <div className="text-lab-alpha text-[10px]">{rangeError}</div>}
+      <div className="text-lab-alpha text-[10px] empty:hidden">
+        {rangeError}
+        <CoefficientFix mode="Table range: start, end, nonzero step" values={[start,end,step]}
+          error={rangeError} onChange={([a,b,h])=>{
+            const range=buildRangeXList(a,b,h,useG?30:45);
+            if(range.error) throw new Error(range.error);
+            setStart(a);setEnd(b);setStep(h);setXCells(range.list);setRangeError(null);
+          }}/>
+      </div>
 
       {/* Editable Table */}
       <div className="max-h-36 overflow-y-auto rounded border border-lab-deep/60 bg-lab-deep">

@@ -4,6 +4,7 @@ type TextInputEl = HTMLInputElement | HTMLTextAreaElement;
 
 function isEditableTextInput(el: EventTarget | null): el is TextInputEl {
   if (!el || !(el instanceof HTMLElement)) return false;
+  if (el.closest('dialog')) return false;
   if (el instanceof HTMLTextAreaElement) return !el.readOnly && !el.disabled;
   if (el instanceof HTMLInputElement) {
     const type = (el.type || 'text').toLowerCase();

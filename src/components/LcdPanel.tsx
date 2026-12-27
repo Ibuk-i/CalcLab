@@ -2,6 +2,11 @@ import React, { useMemo, useRef, useState } from 'react';
 import { ChevronDown, ChevronUp, History, Pencil, Trash2, Check, X, LineChart } from 'lucide-react';
 import { exprToLatex, renderKatexHtml } from '../engine/latexConverter';
 import { MiniGraph } from './MiniGraph';
+import { StepsDrawer, FixPill } from './StepsDrawer';
+import { PhasorToggle } from './PhasorDiagram';
+import { ImageInput } from './ImageInput';
+import { math } from '../engine/mathEngine';
+import { angleHint } from '../lib/calculationHints';
 import type { AngleUnit, CalcMode, CustomFormula, HistoryEntry, ResultDisplay, VariableScope } from '../engine/types';
 
 export type DisplayFormat = 'DEC' | 'EXACT' | 'MIXED' | 'ENG';
@@ -13,6 +18,7 @@ interface LcdPanelProps {
   committedResult: ResultDisplay | null;
   angleUnit: AngleUnit;
   onToggleAngle: () => void;
+  onFix: (fixed: string) => void;
   mode: CalcMode;
   shiftActive: boolean;
   alphaActive: boolean;
@@ -62,6 +68,7 @@ export const LcdPanel: React.FC<LcdPanelProps> = ({
   committedResult,
   angleUnit,
   onToggleAngle,
+  onFix,
   mode,
   shiftActive,
   alphaActive,
@@ -95,6 +102,11 @@ export const LcdPanel: React.FC<LcdPanelProps> = ({
   }, [expression, cursorPos]);
 
   const activeResult = committedResult;
+  const value = activeResult?.rawValue;
+  const phasor = mode !== 'COMPLEX' || activeResult?.isError || activeResult?.isUnit ? null
+    : math.isComplex(value) ? { real: value.re, imag: value.im }
+    : typeof value === 'number' ? { real: value, imag: 0 } : null;
+  const suggestedAngle = !children && angleHint(expression, angleUnit);
 
   const isComplexActive =
     mode === 'COMPLEX' ||
@@ -454,8 +466,9 @@ export const LcdPanel: React.FC<LcdPanelProps> = ({
 
           <div className="cl-lcd-content relative flex flex-col justify-between flex-1">
           {/* Natural Textbook Input Line — tap anywhere to move the cursor */}
+          <div className="flex items-center flex-wrap gap-x-1">
           <div
-            className="cl-lcd-input-line min-h-[42px] flex items-center overflow-x-auto pb-1 cursor-text"
+            className="cl-lcd-input-line flex-1 min-w-0 min-h-[42px] flex items-center overflow-x-auto pb-1 cursor-text"
             onClick={handleExpressionClick}
             title="Tap to move the cursor"
           >
@@ -463,6 +476,8 @@ export const LcdPanel: React.FC<LcdPanelProps> = ({
               className="katex-lcd text-lab-light text-lg sm:text-xl tracking-wide whitespace-nowrap"
               dangerouslySetInnerHTML={{ __html: inputHtml }}
             />
+          </div>
+          {mode === 'CALCULATE' && <ImageInput expression={expression} onInsert={onSelectHistory} />}
           </div>
 
           {/* Dimmed Live As-You-Type Preview (directly under the KaTeX input line) */}
@@ -521,8 +536,14 @@ export const LcdPanel: React.FC<LcdPanelProps> = ({
             </div>
           )}
 
+          {suggestedAngle && (
+            <button type="button" onClick={onToggleAngle}
+              className="self-end mt-1 px-2 py-1 rounded-full border border-lab-base/40 bg-lab-base/10 text-lab-base text-[11px] cursor-pointer">
+              Switch to {suggestedAngle}?
+            </button>
+          )}
           {/* Committed Result Area */}
-          <div className="mt-1.5 pt-2 border-t border-lab-deep/40 min-h-[44px] flex items-end justify-end">
+          <div className="mt-1.5 pt-2 border-t border-lab-deep/40 min-h-[44px] flex flex-wrap gap-1 items-end justify-end">
             {activeResult ? (
               activeResult.isError ? (
                 <div className="text-lab-alpha font-mono text-base font-semibold">
@@ -617,7 +638,23 @@ export const LcdPanel: React.FC<LcdPanelProps> = ({
                 Ready · Swipe down or tap for History
               </button>
             )}
+            <FixPill expression={expression} mode={mode+' '+angleUnit}
+              error={activeResult?.isError ? activeResult.errorMessage || 'Syntax ERROR' : null} onApply={onFix} />
           </div>
+          {phasor && (
+            <PhasorToggle button="Phasor" title="Complex result"
+              phasors={[{ label: 'z', ...phasor }]} />
+          )}
+          {activeResult && !activeResult.isError && activeResult.primaryText && (
+            <StepsDrawer expression={expression} mode={mode} angleUnit={angleUnit}
+              result={activeResult.primaryText}
+              resultLatex={formattedResultLatex}
+              componentValue={mode === 'CALCULATE' && !activeResult.isComplex && !activeResult.coordinates &&
+                typeof value === 'number' ? value : undefined}
+              decimal={!activeResult.exactLatex && !activeResult.coordinates &&
+                typeof activeResult.rawValue === 'number' && !Number.isInteger(activeResult.rawValue)
+                ? String(activeResult.rawValue) : undefined} />
+          )}
           </div>
         </div>
       )}

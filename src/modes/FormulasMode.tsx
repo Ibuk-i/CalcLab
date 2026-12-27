@@ -1,9 +1,17 @@
 import React, { useState } from 'react';
 import { Pencil, Play, Plus, Trash2, ArrowUpRight, Check, X } from 'lucide-react';
 import { evaluateExpression } from '../engine/mathEngine';
-import type { AngleUnit, CustomFormula } from '../engine/types';
+import type { AngleUnit, CustomFormula, HistoryEntry, VariableScope } from '../engine/types';
+import { SmartFormulaFinder } from '../components/SmartFormulaFinder';
+import { FixPill } from '../components/StepsDrawer';
+import { safeScalarExpression } from '../lib/calculationHints';
 
 interface FormulasPanelProps {
+  formulasStored: boolean;
+  scope: VariableScope;
+  history: HistoryEntry[];
+  onSettings: () => void;
+  onUseResult: (value: string) => void;
   formulas: CustomFormula[];
   angleUnit: AngleUnit;
   onSaveFormula: (formula: CustomFormula) => void;
@@ -12,6 +20,7 @@ interface FormulasPanelProps {
 }
 
 export const FormulasPanel: React.FC<FormulasPanelProps> = ({
+  scope, history, onSettings, onUseResult, formulasStored,
   formulas,
   angleUnit,
   onSaveFormula,
@@ -86,6 +95,12 @@ export const FormulasPanel: React.FC<FormulasPanelProps> = ({
 
   return (
     <div className="space-y-2 text-xs font-mono">
+      {!formulasStored && <p role="alert" className="text-lab-alpha">Formula changes are only available in this session. Check site storage or free up space.</p>}
+      <SmartFormulaFinder
+        formulasStored={formulasStored}
+        scope={scope} history={history} formulas={formulas} angleUnit={angleUnit}
+        onSettings={onSettings} onUseResult={onUseResult} onSaveFormula={onSaveFormula}
+      />
       <div className="flex items-center justify-between">
         <span className="text-lab-ink font-semibold">Saved Formulas (in mathjs scope)</span>
         {editingId === null && (
@@ -223,7 +238,7 @@ export const FormulasPanel: React.FC<FormulasPanelProps> = ({
                 <input
                   type="text"
                   value={testArgs}
-                  onChange={(e) => setTestArgs(e.target.value)}
+                  onChange={(e) => { setTestArgs(e.target.value); setTestOutput(null); }}
                   placeholder={f.params.join(', ')}
                   className="flex-1 min-w-0 px-1.5 py-0.5 rounded bg-lab-bar border border-lab-border/60 text-lab-light text-[11px] outline-none placeholder:text-lab-muted"
                 />
@@ -240,6 +255,15 @@ export const FormulasPanel: React.FC<FormulasPanelProps> = ({
                     = {testOutput}
                   </span>
                 )}
+                <FixPill expression={testArgs} mode={'Comma-separated arguments for '+f.name+'('+f.params.join(',')+')'}
+                  error={testOutput && /syntax error|math error/i.test(testOutput)?testOutput:null}
+                  onApply={args=>{
+                    const call=f.name+'('+args+')';
+                    if(!safeScalarExpression(call,formulas.map(item=>item.name)) ||
+                      evaluateExpression(call,angleUnit,'CALCULATE',{},formulas).isError)
+                      throw new Error('No valid correction was found.');
+                    setTestArgs(args);setTestOutput(null);
+                  }}/>
               </div>
             )}
           </div>

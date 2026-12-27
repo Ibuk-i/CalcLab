@@ -10,6 +10,17 @@ export interface GraphView {
 
 export const DEFAULT_GRAPH_VIEW: GraphView = { xMin: -6, xMax: 6, yMin: -6, yMax: 6 };
 
+function graphSyntax(expr: string) {
+  return expr.replace(/\b(sin|cos)\s+x\b/gi, (_, fn: string) => fn.toLowerCase() + '(x)');
+}
+
+export function initialGraphView(expressions: string[], unit: AngleUnit): GraphView {
+  const wave = expressions.some(expr => /^\s*[-−+]?(?:sin|cos)\s*\(\s*x\s*\)?\s*$/.test(graphSyntax(expr)));
+  if (!wave) return DEFAULT_GRAPH_VIEW;
+  const span = unit === 'DEG' ? 360 : 2 * Math.PI;
+  return { xMin: -span, xMax: span, yMin: -1.5, yMax: 1.5 };
+}
+
 export type CurveKey = 'f' | 'g' | 'h';
 
 export interface GraphCurve {
@@ -118,7 +129,7 @@ export function compileGraphCurve(
   formulas: CustomFormula[] = []
 ): GraphCurve | null {
   if (!expr.trim()) return null;
-  const evaluate = compileNumericEvaluator(expr, angleUnit, scope, formulas);
+  const evaluate = compileNumericEvaluator(graphSyntax(expr), angleUnit, scope, formulas);
   if (!evaluate) return null;
   return { key, color: CURVE_COLORS[key], expr, evaluate };
 }

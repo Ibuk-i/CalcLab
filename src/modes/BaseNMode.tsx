@@ -1,5 +1,6 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { Play, Trash2 } from 'lucide-react';
+import { FixPill } from '../components/StepsDrawer';
 import {
   evaluateBaseNExpression,
   formatBaseNCompact,
@@ -271,6 +272,7 @@ export const BaseNPanel: React.FC<BaseNPanelProps> = ({ bridgeRef, onOpenOptn })
             value={expr}
             onChange={(e) => {
               setExpr(e.target.value);
+              setError(null);
               setJustEvaluated(false);
             }}
             onKeyDown={(e) => {
@@ -308,6 +310,10 @@ export const BaseNPanel: React.FC<BaseNPanelProps> = ({ bridgeRef, onOpenOptn })
         </div>
 
         {/* Active Base Result Display */}
+        <FixPill expression={expr} mode={'BASE_N '+activeBase} error={error} onApply={fixed=>{
+          evaluateBaseNExpression(fixed,activeBase);
+          setExpr(fixed); setError(null); setResult(null); setLastExprLabel(''); setJustEvaluated(false);
+        }}/>
         {error ? (
           <div className="text-lab-alpha text-[10.5px] font-semibold pt-0.5">{error}</div>
         ) : (

@@ -42,11 +42,12 @@ export function loadFormulas(): CustomFormula[] {
   return DEFAULT_FORMULAS;
 }
 
-export function saveFormulas(formulas: CustomFormula[]): void {
+export function saveFormulas(formulas: CustomFormula[]): boolean {
   try {
     localStorage.setItem(FORMULAS_STORAGE_KEY, JSON.stringify(formulas));
+    return true;
   } catch {
-    // ignore
+    return false;
   }
 }
 

@@ -256,6 +256,17 @@ const curve = (x, id = 'f') => g.compileGraphCurve(id, x, 'DEG', {}, formulas)
 const view = { xMin: -4, xMax: 4, yMin: -5, yMax: 5 }
 check('formula', () => curve('par(x,6)').evaluate(3), 2)
 check('degrees', () => curve('sin(x)').evaluate(30), 0.5)
+for (const unit of ['DEG','RAD']) {
+  for (const expr of ['sin  x','cos x','sin(x)','cos(x)']) {
+    const window = g.initialGraphView([expr], unit)
+    const wave = g.compileGraphCurve('f', expr, unit, {}, formulas)
+    const [samples] = g.sampleCurves([wave], window, 360, 192, 80)
+    const fn = expr.startsWith('sin') ? Math.sin : Math.cos
+    check(unit+' '+expr+' two periods', () => samples.ys.every((y,i) =>
+      y !== null && y >= window.yMin && y <= window.yMax &&
+      Math.abs(y - fn((i/80-.5)*4*Math.PI)) < 1e-9), true)
+  }
+}
 check('coordinate', () => g.fromSvgX(g.toSvgX(1.2, view, 320), view, 320), 1.2)
 const features = g.detectGraphFeatures([curve('x^2-2'), curve('1', 'g')], view)
 for (const [kind, x] of [

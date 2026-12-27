@@ -1,4 +1,5 @@
 import { solveRatio } from '../engine/panelMath';
+import { CoefficientFix, StepsDrawer } from '../components/StepsDrawer';
 import React, { useMemo, useState } from 'react';
 import { formatNum } from '../engine/mathEngine';
 import { solveLinearSystem, solvePolynomial } from '../engine/solvers';
@@ -213,7 +214,31 @@ export const EquationPanel: React.FC<{ angleUnit: AngleUnit }> = ({ angleUnit })
         </>
       )}
 
-      {error && <div className="text-lab-alpha text-[11px]">{error}</div>}
+      {tab === 'SIMUL' && simulRes && (
+        <StepsDrawer mode="Simultaneous linear equations" angleUnit={angleUnit}
+          expression={'Augmented matrix [A | b] = ' + JSON.stringify(simulGrid.map(row => row.map(v => v || '0')))}
+          result={simulRes.map((v,i)=>vars[i]+' = '+v).join(', ')} />
+      )}
+      {tab === 'POLY' && polyRes && (
+        <StepsDrawer mode="Polynomial equation" angleUnit={angleUnit}
+          expression={polyCoeffs.slice(0,polyDeg+1).map((v,i)=>'('+(v || '0')+')x^'+(polyDeg-i)).join(' + ')+' = 0'}
+          result={polyRes.map(r=>r.rect).join(', ')} />
+      )}
+      <div className="text-lab-alpha text-[11px] empty:hidden">{error}
+        <CoefficientFix mode={tab==='SIMUL' ? 'Augmented matrix in row order, '+unknowns+' unknowns' : 'Polynomial coefficients in descending order'}
+          values={tab==='SIMUL'?simulGrid.flat():polyCoeffs.slice(0,polyDeg+1)} error={error}
+          onChange={values=>{
+            if(tab==='SIMUL') {
+              const rows=simulGrid.map((_,i)=>values.slice(i*(unknowns+1),(i+1)*(unknowns+1)));
+              solveLinearSystem(rows.map(row=>row.slice(0,-1).map(Number)),rows.map(row=>Number(row[unknowns])));
+              setSimulGrid(rows);
+            } else {
+              if(Number(values[0])===0) throw new Error('The leading coefficient must be nonzero.');
+              setPolyCoeffs([...values,...polyCoeffs.slice(values.length)]);
+            }
+            setError(null);
+          }}/>
+      </div>
     </div>
   );
 };
@@ -323,6 +348,9 @@ export const InequalityPanel: React.FC = () => {
         ) : (
           <div className="text-lab-muted text-[10.5px]">Enter coefficients to solve</div>
         )}
+        <CoefficientFix mode={'Polynomial inequality '+op+' 0, descending coefficients'}
+          error={solution?.kind==='ERROR'?solution.algebraic:null} values={coeffs.slice(0,deg+1)}
+          onChange={values=>setCoeffs([...values,...coeffs.slice(values.length)])}/>
       </div>
     </div>
   );
@@ -418,6 +446,11 @@ export const RatioPanel: React.FC = () => {
           ) : (
             <span className="text-lab-light font-bold text-base">{res.value}</span>
           )}
+          <CoefficientFix mode={'Ratio '+form} values={[a,b,other]} error={res?.error}
+            onChange={values=>{
+              if(values.some(v=>Number(v)===0)) throw new Error('Ratio coefficients must be nonzero.');
+              setA(values[0]); setB(values[1]); setOther(values[2]);
+            }}/>
         </div>
         <button
           type="button"

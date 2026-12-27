@@ -3,7 +3,7 @@ import { ZoomIn, ZoomOut, RotateCcw } from 'lucide-react';
 import { formatNum } from '../engine/mathEngine';
 import {
   CURVE_COLORS,
-  DEFAULT_GRAPH_VIEW,
+  initialGraphView,
   detectGraphFeatures,
   fromSvgX,
   fromSvgY,
@@ -63,7 +63,10 @@ export const GraphPanel: React.FC<GraphPanelProps> = ({
   scope = {},
   formulas = [],
 }) => {
-  const [view, setView] = useState<GraphView>(DEFAULT_GRAPH_VIEW);
+  const [manualView, setManualView] = useState<GraphView | null>(null);
+  const autoView = useMemo(() => initialGraphView([fxExpr, gxExpr, hxExpr], angleUnit),
+    [fxExpr, gxExpr, hxExpr, angleUnit]);
+  const view = manualView ?? autoView;
   const [size, setSize] = useState({ w: 360, h: 200 });
   const [trace, setTrace] = useState<TracePoint | null>(null);
   const [selectedPt, setSelectedPt] = useState<FeaturePoint | null>(null);
@@ -72,6 +75,8 @@ export const GraphPanel: React.FC<GraphPanelProps> = ({
   const wrapRef = useRef<HTMLDivElement | null>(null);
   const svgRef = useRef<SVGSVGElement | null>(null);
   const viewRef = useRef(view);
+  const setView = (update: (v: GraphView) => GraphView) =>
+    setManualView(prev => update(prev ?? viewRef.current));
   const curvesRef = useRef<GraphCurve[]>([]);
   const pointersRef = useRef<Map<number, { sx: number; sy: number }>>(new Map());
   const panRef = useRef<{ lastSx: number; lastSy: number } | null>(null);
@@ -117,6 +122,12 @@ export const GraphPanel: React.FC<GraphPanelProps> = ({
     curvesRef.current = curves;
   }, [curves]);
 
+  function editCurve(key: CurveKey, text: string) {
+    setters[key](text);
+    setTrace(null);
+    setSelectedPt(null);
+  }
+
   const sampleCount = Math.max(240, Math.min(600, Math.round(size.w * 1.4)));
   const samples = useMemo(
     () => sampleCurves(curves, view, size.w, size.h, sampleCount),
@@ -127,7 +138,8 @@ export const GraphPanel: React.FC<GraphPanelProps> = ({
     [curves, view, sampleCount]
   );
 
-  const xStep = niceStep(view.xMax - view.xMin, Math.max(5, Math.round(size.w / 55)));
+  const xStep = !manualView && view.xMax === 360 ? (size.w >= 340 ? 90 : 180)
+    : niceStep(view.xMax - view.xMin, Math.max(5, Math.round(size.w / 55)));
   const yStep = niceStep(view.yMax - view.yMin, Math.max(4, Math.round(size.h / 38)));
   const xTicks = useMemo(() => ticksFor(view.xMin, view.xMax, xStep), [view.xMin, view.xMax, xStep]);
   const yTicks = useMemo(() => ticksFor(view.yMin, view.yMax, yStep), [view.yMin, view.yMax, yStep]);
@@ -239,7 +251,7 @@ export const GraphPanel: React.FC<GraphPanelProps> = ({
     setView((v) => zoomView(v, (v.xMin + v.xMax) / 2, (v.yMin + v.yMax) / 2, factor));
 
   const resetView = () => {
-    setView(DEFAULT_GRAPH_VIEW);
+    setManualView(null);
     setTrace(null);
     setSelectedPt(null);
   };
@@ -268,7 +280,7 @@ export const GraphPanel: React.FC<GraphPanelProps> = ({
             <input
               type="text"
               value={values[key]}
-              onChange={(e) => setters[key](e.target.value)}
+              onChange={(e) => editCurve(key, e.target.value)}
               placeholder={key === 'h' ? 'optional 3rd function' : 'e.g. sin(x)'}
               aria-label={`${key}(x)`}
               className="flex-1 min-w-0 px-1.5 py-0.5 rounded bg-lab-deep border border-lab-border/60 text-lab-light outline-none placeholder:text-lab-muted"
@@ -277,7 +289,7 @@ export const GraphPanel: React.FC<GraphPanelProps> = ({
             {values[key] && (
               <button
                 type="button"
-                onClick={() => setters[key]('')}
+                onClick={() => editCurve(key, '')}
                 title={`Clear ${key}(x)`}
                 className="px-1 text-lab-muted hover:text-lab-alpha cursor-pointer"
               >

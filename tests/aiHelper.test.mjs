@@ -1,0 +1,159 @@
+import assert from 'node:assert/strict';
+import { randomUUID } from 'node:crypto';
+import { test } from 'node:test';
+import * as ai from '../src/lib/aiHelper.ts';
+
+// The test process uses ephemeral storage and never contacts Google.
+const store = new Map();
+Object.defineProperty(globalThis, 'localStorage', {
+  value: {
+    getItem: (name) => store.get(name) ?? null,
+    setItem: (name, value) => store.set(name, value),
+    removeItem: (name) => store.delete(name),
+  },
+});
+let request;
+let reply;
+globalThis.fetch = async (url, options) => {
+  request = { url, ...options, body: JSON.parse(options.body) };
+  return reply();
+};
+const answer = (data) => {
+  reply = () => Response.json({ candidates: [{ content: { parts: [{ text: JSON.stringify(data) }] } }] });
+};
+const ask = () => ai.askGeminiJson('system', 'question');
+
+test('optional configuration, default and custom models, clearing', async () => {
+  assert.equal(ai.hasAiConfigured(), false);
+  assert.equal(ai.getGeminiModel(), 'gemini-3.5-flash-lite');
+  await assert.rejects(ask, { code: 'NO_API_KEY' });
+  assert.equal(request, undefined);
+  const key = randomUUID();
+  ai.setGeminiApiKey(' ' + key + ' ');
+  assert.equal(store.get('calclab_gemini_api_key'), key);
+  assert.equal(ai.hasAiConfigured(), true);
+  ai.setGeminiModel('custom-id');
+  assert.equal(store.get('calclab_gemini_model'), 'custom-id');
+  ai.clearGeminiApiKey();
+  assert.equal(ai.hasAiConfigured(), false);
+  assert.equal(ai.getGeminiModel(), 'custom-id');
+  ai.setGeminiModel(' ');
+  assert.equal(ai.getGeminiModel(), 'gemini-3.5-flash-lite');
+});
+
+test('key test uses supplied key without changing saved credentials', async () => {
+  const key = randomUUID();
+  ai.setGeminiModel('gemini-3.6-flash');
+  answer({ ok: true });
+  assert.equal(await ai.testGeminiApiKey(key), true);
+  assert.equal(ai.hasAiConfigured(), false);
+  assert.equal(
+    request.url,
+    'https://generativelanguage.googleapis.com/v1beta/models/gemini-3.6-flash:generateContent',
+  );
+  assert.equal(request.method, 'POST');
+  assert.equal(request.headers['x-goog-api-key'], key);
+  assert.equal(request.headers['Content-Type'], 'application/json');
+  assert.equal(request.body.generationConfig.responseMimeType, 'application/json');
+  assert.equal(JSON.stringify(request.body).includes(key), false);
+  answer({ ok: false });
+  assert.equal(await ai.testGeminiApiKey(key), false);
+});
+
+test('structured response and prompt separation', async () => {
+  ai.setGeminiApiKey(randomUUID());
+  answer({ result: 3 });
+  assert.deepEqual(await ask(), { result: 3 });
+  assert.equal(request.body.systemInstruction.parts[0].text, 'system');
+  assert.equal(request.body.contents[0].parts[0].text, 'question');
+});
+
+test('friendly errors do not echo provider diagnostics', async () => {
+  const key = randomUUID();
+  ai.setGeminiApiKey(key);
+  for (const [status, pattern] of [
+    [400, /rejected/],
+    [401, /rejected/],
+    [403, /rejected/],
+    [429, /limit/],
+    [404, /model/],
+    [503, /unavailable/],
+  ]) {
+    reply = () => new Response('API_KEY_INVALID ' + key, { status });
+    await assert.rejects(ask, (e) => pattern.test(e.message) && !e.message.includes(key));
+  }
+  reply = () => new Response('');
+  await assert.rejects(ask, /empty/);
+  reply = () => Response.json({ candidates: [] });
+  await assert.rejects(ask, /empty/);
+  reply = () => Response.json({ candidates: [{ content: { parts: [{ text: '{' }] } }] });
+  await assert.rejects(ask, /unreadable/);
+  reply = () => {
+    throw new TypeError();
+  };
+  await assert.rejects(ask, /internet/);
+});
+
+test('formula schema and response validation', async () => {
+  ai.setGeminiApiKey(randomUUID());
+  const formula = {
+    name: 'Area',
+    latex: 'A=s^2',
+    expression: 's^2',
+    variables: [{ symbol: 's', label: 'Side', defaultUnit: 'm' }],
+  };
+  answer(formula);
+  assert.deepEqual(await ai.findSmartFormula('square area'), formula);
+  assert.equal(request.body.generationConfig.responseJsonSchema.additionalProperties, false);
+  for (const invalid of [
+    { ...formula, extra: 1 },
+    { ...formula, variables: [{}] },
+    { ...formula, note: 1 },
+    {},
+  ]) {
+    answer(invalid);
+    await assert.rejects(() => ai.findSmartFormula('square area'), /complete formula/);
+  }
+});
+
+test('circuit summary sends only polar data and rejects incomplete responses', async () => {
+  ai.setGeminiApiKey(randomUUID());
+  const points = [{ label: 'x₁', magnitude: 5, angleDeg: 30 }];
+  const summary = {
+    circuitType: 'Unknown circuit',
+    phaseRelation: '30° from real axis',
+    takeaway: 'No voltage reference.',
+  };
+  answer(summary);
+  assert.deepEqual(await ai.getPhasorSummary(points, 'Solution x'), summary);
+  assert.deepEqual(JSON.parse(request.body.contents[0].parts[0].text), {
+    phasors: points,
+    context: 'Solution x',
+  });
+  answer({ ...summary, powerFactor: 0.8 });
+  await assert.rejects(ai.getPhasorSummary(points), /incomplete/);
+  ai.clearGeminiApiKey();
+});
+
+test('image transcription sends inline bytes, validates math and handles equations', async () => {
+  ai.setGeminiApiKey(randomUUID());
+  answer({ expression: 'sqrt(9)+2' });
+  assert.equal((await ai.extractExpressionFromImage('YQ==', 'image/png')).expression, 'sqrt(9)+2');
+  assert.deepEqual(request.body.contents[0].parts[1], {
+    inlineData: { mimeType: 'image/png', data: 'YQ==' },
+  });
+  assert.equal(request.body.generationConfig.responseMimeType, 'application/json');
+  answer({ expression: '2*x=8' });
+  assert.equal((await ai.extractExpressionFromImage('YQ==', 'image/jpeg')).expression, '(2*x)-(8)');
+  const system = 'lusolve([[1,1],[1,-1]],[5,1])';
+  answer({ expression: system });
+  const { expression } = await ai.extractExpressionFromImage('YQ==', 'image/jpeg');
+  const { evaluateExpression } = await import('../src/engine/mathEngine.ts');
+  const result = evaluateExpression(expression, 'DEG', 'CALCULATE');
+  assert.equal(result.primaryText, '[[3], [2]]');
+  for (const expression of ['x=2;3', 'lusolve([[1,2]],[3])', 'import(1)', '']) {
+    answer({ expression });
+    await assert.rejects(ai.extractExpressionFromImage('YQ==', 'image/jpeg'));
+  }
+  ai.clearGeminiApiKey();
+});

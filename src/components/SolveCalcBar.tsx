@@ -1,5 +1,7 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { ArrowLeft, ArrowRight, Check, Play, RotateCcw, X } from 'lucide-react';
+import { FixPill, StepsDrawer } from './StepsDrawer';
+import { safeScalarExpression } from '../lib/calculationHints';
 import {
   cleanZero,
   detectExpressionVariables,
@@ -18,6 +20,7 @@ interface SolveCalcBarProps {
   formulas: CustomFormula[];
   onUpdateScope: (updates: VariableScope) => void;
   onEvaluateWithVars: (overrideScope?: VariableScope) => void;
+  onFixExpression: (expression: string) => void;
   onClose: () => void;
 }
 
@@ -51,6 +54,7 @@ export const SolveCalcBar: React.FC<SolveCalcBarProps> = ({
   formulas,
   onUpdateScope,
   onEvaluateWithVars,
+  onFixExpression,
   onClose,
 }) => {
   const detectedVars = useMemo(() => detectExpressionVariables(expression), [expression]);
@@ -108,6 +112,31 @@ export const SolveCalcBar: React.FC<SolveCalcBarProps> = ({
     }
     return { ok: true, value: res.rawValue };
   };
+
+  const draftName = detectedVars.find(name => promptError?.startsWith(name+':') || promptError?.startsWith(name+' guess:'));
+  const draftError = (
+    <div className="text-lab-alpha text-[10.5px] empty:hidden">
+      {promptError}
+      <FixPill expression={draftName ? getDraft(draftName) : expression} mode={mode+' input '+(draftName ?? 'equation')+' '+angleUnit}
+        error={promptError && /syntax error|math error/i.test(promptError)?promptError:null}
+        onApply={fixed=>{
+          if (!draftName) {
+            const sides = fixed.split('=');
+            if (sides.length > 2 || !sides.every(side => safeScalarExpression(side, formulas.map(f=>f.name))) ||
+                !detectExpressionVariables(fixed).includes(solveTarget)) {
+              throw new Error('The proposed equation could not be verified.');
+            }
+            onFixExpression(fixed);
+            setPromptError(null);
+            return;
+          }
+          if(!safeScalarExpression(fixed,formulas.map(f=>f.name)) || !evalDraftValue(fixed,scope).ok)
+            throw new Error('No usable correction was found.');
+          setDrafts(prev=>({...prev,[draftName]:fixed}));
+          setPromptError(null);
+        }}/>
+    </div>
+  );
 
   const commitAllDrafts = (): { ok: true; nextScope: VariableScope } | { ok: false; error: string } => {
     const updates: VariableScope = {};
@@ -382,7 +411,7 @@ export const SolveCalcBar: React.FC<SolveCalcBarProps> = ({
             </div>
           )}
 
-          {promptError && <div className="text-lab-alpha text-[10px]">{promptError}</div>}
+          {draftError}
         </div>
       ) : (
         /* ========================= SEQUENTIAL SOLVE ========================= */
@@ -498,7 +527,7 @@ export const SolveCalcBar: React.FC<SolveCalcBarProps> = ({
             </div>
           )}
 
-          {promptError && <div className="text-lab-alpha text-[10.5px]">{promptError}</div>}
+          {draftError}
 
           {/* Solution + Residual (fx-991EX style: x = ..., L - R = ...) */}
           {solveResult && (
@@ -517,6 +546,8 @@ export const SolveCalcBar: React.FC<SolveCalcBarProps> = ({
               </div>
             </div>
           )}
+          {solveResult && <StepsDrawer mode="SOLVE" angleUnit={angleUnit}
+            expression={expression} result={solveResult.variable+' = '+solveResult.value}/>}
         </div>
       )}
     </div>

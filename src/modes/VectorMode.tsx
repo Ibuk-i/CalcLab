@@ -1,3 +1,5 @@
+import { FixPill, StepsDrawer } from '../components/StepsDrawer';
+import { describeOperands } from '../lib/calculationHints';
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import {
   ArrowLeft,
@@ -99,6 +101,8 @@ export const VectorPanel: React.FC<VectorPanelProps> = ({
   // Calculation screen state
   const [expr, setExpr] = useState<string>('');
   const [lastExprLabel, setLastExprLabel] = useState<string>('');
+  const [derivation, setDerivation] = useState({expression:'', angleUnit});
+  const calculationMode = 'VECTOR';
   const [calcResult, setCalcResult] = useState<VectorEvalOutcome | null>(null);
   const [showingVctAnsScreen, setShowingVctAnsScreen] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -229,6 +233,7 @@ export const VectorPanel: React.FC<VectorPanelProps> = ({
     }
     try {
       const outcome = evaluateVectorExpression(expr, bank, vctAns, angleUnit);
+      setDerivation({expression: describeOperands(expr, bank, 'VctAns', vctAns), angleUnit});
       setLastExprLabel(expr.trim());
       setCalcResult(outcome);
       if (outcome.kind === 'vector') {
@@ -653,6 +658,7 @@ export const VectorPanel: React.FC<VectorPanelProps> = ({
                 value={expr}
                 onChange={(e) => {
                   setExpr(e.target.value);
+                  setError(null);
                   setShowingVctAnsScreen(false);
                 }}
                 onKeyDown={(e) => {
@@ -727,11 +733,16 @@ export const VectorPanel: React.FC<VectorPanelProps> = ({
             ))}
           </div>
 
-          {error && (
-            <div className="px-2 py-1.5 rounded bg-lab-deep/35 border border-lab-border/50 text-lab-soft text-[10.5px]">
-              {error}
-            </div>
-          )}
+          <div className="text-lab-soft text-[11px] empty:hidden">
+            {error}
+            <FixPill expression={expr} mode={calculationMode} error={error} onApply={fixed => {
+              evaluateVectorExpression(fixed, bank, vctAns, angleUnit);
+              setExpr(fixed);
+              setCalcResult(null);
+              setShowingVctAnsScreen(false);
+              setError(null);
+            }} />
+          </div>
 
           {/* Scalar Result (Dot Product, Abs, Angle) */}
           {calcResult?.kind === 'scalar' && (
@@ -810,6 +821,8 @@ export const VectorPanel: React.FC<VectorPanelProps> = ({
               </div>
             </div>
           )}
+          {calcResult && !error && <StepsDrawer {...derivation} mode={calculationMode}
+            result={calcResult.kind === 'vector' ? JSON.stringify(calcResult.formatted) : calcResult.formatted} />}
         </div>
       )}
     </div>

@@ -1,3 +1,6 @@
+import { PhasorToggle } from '../components/PhasorDiagram';
+import { FixPill, StepsDrawer } from '../components/StepsDrawer';
+import { describeOperands, safeScalarExpression } from '../lib/calculationHints';
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import {
   ArrowLeft,
@@ -21,6 +24,7 @@ import {
 import {
   formatMatrixResult,
   parseColumnVector,
+  parseCellToComplex,
   parseMatrixCells,
   type MatrixResultCell,
 } from '../engine/solvers';
@@ -40,7 +44,7 @@ type SolverOp = 'SOLVE' | 'DET' | 'INV' | 'TRN';
 interface SolverResult {
   op: SolverOp;
   label: string;
-  vector?: MatrixResultCell[];
+  vector?: (MatrixResultCell & { real: number; imag: number })[];
   cell?: MatrixResultCell;
   grid?: MatrixResultCell[][];
   stored: StoredMatrix;
@@ -146,6 +150,8 @@ export const MatrixPanel: React.FC<MatrixPanelProps> = ({
   // Calculation screen state
   const [expr, setExpr] = useState<string>('');
   const [lastExprLabel, setLastExprLabel] = useState<string>('');
+  const [derivation, setDerivation] = useState({expression:'', angleUnit});
+  const calculationMode = isComplexMode ? 'COMPLEX_MATRIX' : 'MATRIX';
   const [calcResult, setCalcResult] = useState<MatrixEvalOutcome | null>(null);
   const [showingMatAnsScreen, setShowingMatAnsScreen] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -155,6 +161,7 @@ export const MatrixPanel: React.FC<MatrixPanelProps> = ({
   const [solveSlot, setSolveSlot] = useState<MatrixVarName>('MatA');
   const [rhsVec, setRhsVec] = useState<string[]>(() => ['', '', '', '']);
   const [solverResult, setSolverResult] = useState<SolverResult | null>(null);
+  const [solverInput, setSolverInput] = useState({expression:'', angleUnit, op:'SOLVE' as SolverOp});
   const [copiedToMatAns, setCopiedToMatAns] = useState(false);
 
   // Persist bank & MatAns
@@ -299,6 +306,7 @@ export const MatrixPanel: React.FC<MatrixPanelProps> = ({
     }
     try {
       const outcome = evaluateMatrixExpression(expr, bank, matAns, angleUnit);
+      setDerivation({expression: describeOperands(expr, bank, 'MatAns', matAns), angleUnit});
       setLastExprLabel(expr.trim());
       setCalcResult(outcome);
       if (outcome.kind === 'matrix') {
@@ -329,6 +337,11 @@ export const MatrixPanel: React.FC<MatrixPanelProps> = ({
         setError(`Dimension ERROR: ${op === 'DET' ? 'Det' : 'Ax=b / Inv'} requires square ${solveSlot} (${mat.rows}×${mat.cols})`);
         return;
       }
+      setSolverInput({
+        op, angleUnit,
+        expression: op + ' A = ' + JSON.stringify(mat.cells) +
+          (op === 'SOLVE' ? ', b = ' + JSON.stringify(rhsVec.slice(0, mat.rows)) : ''),
+      });
       try {
         const A = math.matrix(parseMatrixCells(mat.cells, angleUnit));
         if (op === 'SOLVE' || op === 'INV') {
@@ -575,6 +588,17 @@ export const MatrixPanel: React.FC<MatrixPanelProps> = ({
 
   const current = bank[activeSlot];
   const solveMat = solveSlot === 'MatAns' ? matAns : bank[solveSlot];
+  const solverFields = solveMat ? [
+    ...solveMat.cells.flatMap((row,r)=>row.map((value,c)=>({
+      value, apply:(fixed:string)=>updateSolverCell(r,c,fixed),
+    }))),
+    ...(solverInput.op==='SOLVE'?rhsVec.slice(0,solveMat.rows).map((value,i)=>({
+      value,apply:(fixed:string)=>setRhsVec(prev=>prev.map((v,j)=>i===j?fixed:v)),
+    })):[]),
+  ] : [];
+  const invalidCell = error && view === 'SOLVE' ? solverFields.find(({value})=>{
+    try {parseCellToComplex(value,angleUnit);return false;}catch{return true;}
+  }) : undefined;
 
   const renderSlotBadge = (slot: MatrixSlot) => {
     const m = bank[slot];
@@ -966,6 +990,7 @@ export const MatrixPanel: React.FC<MatrixPanelProps> = ({
                 value={expr}
                 onChange={(e) => {
                   setExpr(e.target.value);
+                  setError(null);
                   setShowingMatAnsScreen(false);
                 }}
                 onKeyDown={(e) => {
@@ -1042,11 +1067,16 @@ export const MatrixPanel: React.FC<MatrixPanelProps> = ({
             ))}
           </div>
 
-          {error && (
-            <div className="px-2 py-1.5 rounded bg-lab-deep/35 border border-lab-border/50 text-lab-soft text-[10.5px]">
-              {error}
-            </div>
-          )}
+          <div className="text-lab-soft text-[11px] empty:hidden">
+            {error}
+            <FixPill expression={expr} mode={calculationMode} error={error} onApply={fixed => {
+              evaluateMatrixExpression(fixed, bank, matAns, angleUnit);
+              setExpr(fixed);
+              setCalcResult(null);
+              setShowingMatAnsScreen(false);
+              setError(null);
+            }} />
+          </div>
 
           {/* Scalar Result (Det, scalar arithmetic, Abs(scalar)) */}
           {calcResult?.kind === 'scalar' && (
@@ -1130,6 +1160,8 @@ export const MatrixPanel: React.FC<MatrixPanelProps> = ({
               </div>
             </div>
           )}
+          {calcResult && !error && <StepsDrawer {...derivation} mode={calculationMode}
+            result={calcResult.kind === 'matrix' ? JSON.stringify(calcResult.stored.cells) : calcResult.cell.rect} />}
         </div>
       )}
 
@@ -1270,9 +1302,11 @@ export const MatrixPanel: React.FC<MatrixPanelProps> = ({
                           key={`rhs-${r}`}
                           type="text"
                           value={val}
-                          onChange={(e) =>
-                            setRhsVec((prev) => prev.map((v, idx) => (idx === r ? e.target.value : v)))
-                          }
+                          onChange={(e) => {
+                            setRhsVec((prev) => prev.map((v, idx) => (idx === r ? e.target.value : v)));
+                            setError(null);
+                            setSolverResult(null);
+                          }}
                           onFocus={(e) => e.target.select()}
                           onKeyDown={(e) => {
                             if (e.key === 'Enter') {
@@ -1322,11 +1356,20 @@ export const MatrixPanel: React.FC<MatrixPanelProps> = ({
             </button>
           </div>
 
-          {error && (
-            <div className="px-2 py-1.5 rounded bg-lab-deep/35 border border-lab-border/50 text-lab-soft text-[10.5px]">
-              {error}
-            </div>
-          )}
+          <div className="text-lab-soft text-[11px] empty:hidden">
+            {error}
+            <FixPill mode={calculationMode+' cell '+angleUnit}
+              error={error && /syntax|math/i.test(error)?error:null}
+              expression={invalidCell?.value ?? solverInput.expression}
+              onApply={fixed=>{
+                if (!invalidCell) throw new Error('A singular matrix needs different coefficients. No values were changed.');
+                if (!safeScalarExpression(fixed)) throw new Error('No safe correction was found.');
+                parseCellToComplex(fixed,angleUnit);
+                invalidCell.apply(fixed);
+                setError(null);
+                return solverInput.expression;
+              }}/>
+          </div>
           {copiedToMatAns && !error && (
             <div className="px-2 py-1 rounded bg-lab-deep/35 border border-lab-border/40 text-lab-soft text-[10px]">
               Copied to MatAns ({solverResult?.stored.rows}×{solverResult?.stored.cols})
@@ -1358,6 +1401,10 @@ export const MatrixPanel: React.FC<MatrixPanelProps> = ({
                   </div>
                 </div>
               ))}
+              {isComplexMode && !error && <PhasorToggle title="Solution x" button="Phasor Plot"
+                phasors={solverResult.vector.map(({ real, imag }, i) => ({
+                  label: SUBSCRIPTS[i] ?? `x${i + 1}`, real, imag,
+                }))} />}
             </div>
           )}
 
@@ -1409,6 +1456,9 @@ export const MatrixPanel: React.FC<MatrixPanelProps> = ({
               </div>
             </div>
           )}
+          {solverResult && !error && <StepsDrawer mode={calculationMode}
+            expression={solverInput.expression} angleUnit={solverInput.angleUnit}
+            result={solverResult.label+' = '+JSON.stringify(solverResult.stored.cells)}/>}
         </div>
       )}
     </div>

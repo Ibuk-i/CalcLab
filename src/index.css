@@ -108,6 +108,7 @@
 /* Semantic Tailwind tokens — components use only these lab-* names,
    each backed by a palette variable above (no hardcoded colors in components). */
 @theme {
+  --color-lab-success: #58E39C;
   --color-lab-body: var(--cl-body);
   --color-lab-screen: var(--cl-screen);
   --color-lab-deep: var(--cl-screen-deep);

@@ -1,5 +1,7 @@
 import React, { useMemo, useRef, useState } from 'react';
 import { Calculator, Play, Plus, Table2, Trash2 } from 'lucide-react';
+import { CoefficientFix, FixPill } from '../components/StepsDrawer';
+import { safeScalarExpression } from '../lib/calculationHints';
 import { cleanZero, formatNum, math, normalizeOperators } from '../engine/mathEngine';
 import {
   binomialCD,
@@ -627,7 +629,7 @@ export const StatisticsPanel: React.FC = () => {
                 ref={exprInputRef}
                 type="text"
                 value={calcExpr}
-                onChange={(e) => setCalcExpr(e.target.value)}
+                onChange={(e) => { setCalcExpr(e.target.value); setCalcError(null); setCalcResult(''); }}
                 onKeyDown={(e) => {
                   if (e.key === 'Enter' || e.key === '=') {
                     e.preventDefault();
@@ -645,7 +647,13 @@ export const StatisticsPanel: React.FC = () => {
                 <Play className="w-2.5 h-2.5" /> =
               </button>
             </div>
-            {calcError && <div className="text-lab-alpha text-[10px]">{calcError}</div>}
+            <div className="text-lab-alpha text-[10px] empty:hidden">{calcError}
+              <FixPill expression={calcExpr} error={calcError} mode="Statistics" onApply={fixed=>{
+                if(!safeScalarExpression(fixed,['P','Q','R','yhat','xhat']) ||
+                  !Number.isFinite(evalWithScope(fixed,statVars))) throw new Error('The correction could not be verified.');
+                setCalcExpr(fixed);setCalcError(null);setCalcResult('');
+              }}/>
+            </div>
             {calcResult && !calcError && (
               <div className="text-lab-soft font-bold text-[11px] border-t border-lab-deep/40 pt-1 break-all">
                 {calcResult}
@@ -1038,6 +1046,13 @@ export const DistributionPanel: React.FC = () => {
           ) : (
             <span className="text-lab-light font-bold text-sm">{result.value}</span>
           )}
+          <CoefficientFix values={fields.map(f=>f.value)} mode={dist+' '+fields.map(f=>f.label).join(', ')}
+            error={result && 'error' in result && result.error?.includes('Math ERROR')?result.error:null}
+            onChange={values=>{
+              if (values.some(v=>Math.abs(Number(v))>100000) && /^(BINOM|POISS)/.test(dist))
+                throw new Error('The suggested counts are too large.');
+              fields.forEach((field,i)=>field.set(values[i]));
+            }}/>
         </div>
       )}
     </div>

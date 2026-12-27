@@ -1,5 +1,8 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Moon, Sun } from 'lucide-react';
+import { AiSettingsButton } from './components/AiSettingsModal';
+import { OpenAiSettings } from './lib/aiSettingsContext';
+import { safeScalarExpression } from './lib/calculationHints';
 import { ConstOverlay } from './components/ConstOverlay';
 import { ConvOverlay } from './components/ConvOverlay';
 import { Keypad } from './components/Keypad';
@@ -117,6 +120,8 @@ export function App() {
   const [varInspectorMode, setVarInspectorMode] = useState<'STO' | 'RCL' | null>(null);
   const [solveCalcMode, setSolveCalcMode] = useState<'CALC' | 'SOLVE' | null>(null);
   const [formulas, setFormulas] = useState<CustomFormula[]>(() => loadFormulas());
+  const [aiSettingsOpen, setAiSettingsOpen] = useState(false);
+  const [formulasStored, setFormulasStored] = useState(true);
   const [undoStack, setUndoStack] = useState<string[]>([]);
   const [historyOpen, setHistoryOpen] = useState(false);
   const [historyNavIdx, setHistoryNavIdx] = useState<number>(-1);
@@ -200,9 +205,10 @@ export function App() {
       ?.setAttribute('content', theme === 'dark' ? '#14232A' : '#C9D1D3');
   }, [theme]);
 
-  useEffect(() => {
-    saveFormulas(formulas);
-  }, [formulas]);
+  const updateFormulas = (next: CustomFormula[]) => {
+    setFormulasStored(saveFormulas(next));
+    setFormulas(next);
+  };
 
   useEffect(() => {
     try {
@@ -276,17 +282,19 @@ export function App() {
     [cursorPos, expression, committedResult, activeInput]
   );
 
-  const handleEvaluate = useCallback((overrideScope?: VariableScope) => {
+  const evaluatedScope = useRef<VariableScope>({});
+  const handleEvaluate = useCallback((overrideScope?: VariableScope, unit = angleUnit) => {
     if (!expression.trim()) return;
     const activeScope = overrideScope ?? scope;
-    const res = evaluateExpression(expression, angleUnit, mode, activeScope, formulas);
+    evaluatedScope.current = activeScope;
+    const res = evaluateExpression(expression, unit, mode, activeScope, formulas);
     setCommittedResult(res);
     setDisplayFormat('DEC');
     setShiftActive(false);
     setAlphaActive(false);
 
     if (!res.isError && res.rawValue !== null) {
-      setScope((prev) => ({ ...prev, ...activeScope, ...res.coordinates, Ans: res.rawValue }));
+      setScope((prev) => ({ ...prev, ...(unit === angleUnit ? activeScope : {}), ...res.coordinates, Ans: res.rawValue }));
       const entry: HistoryEntry = {
         id: `${Date.now()}-${Math.random().toString(36).slice(2, 7)}`,
         expression,
@@ -294,12 +302,18 @@ export function App() {
         rectSummary: res.rectText,
         polarSummary: res.polarText,
         mode,
-        angleUnit,
+        angleUnit: unit,
         timestamp: Date.now(),
       };
-      setHistory((prev) => [entry, ...prev].slice(0, 80));
+      if (unit === angleUnit) setHistory((prev) => [entry, ...prev].slice(0, 80));
     }
   }, [expression, angleUnit, mode, scope, formulas]);
+
+  const toggleAngle = useCallback(() => {
+    const next = angleUnit === 'DEG' ? 'RAD' : 'DEG';
+    setAngleUnit(next);
+    if (isExpressionMode && committedResult) handleEvaluate(evaluatedScope.current, next);
+  }, [angleUnit, isExpressionMode, committedResult, handleEvaluate]);
 
   const handleAction = useCallback(
     (
@@ -432,7 +446,7 @@ export function App() {
           setDisplayFormat((prev) => (prev === 'ENG' ? 'DEC' : 'ENG'));
           break;
         case 'ANGLE_TOGGLE':
-          setAngleUnit((u) => (u === 'DEG' ? 'RAD' : 'DEG'));
+          toggleAngle();
           break;
         case 'LEFT':
           if (activeInput.moveActiveCursor(-1)) return;
@@ -480,6 +494,7 @@ export function App() {
     [
       activeInput,
       handleEvaluate,
+      toggleAngle,
       cursorPos,
       menuOpen,
       optnOpen,
@@ -625,6 +640,21 @@ export function App() {
     return () => window.removeEventListener('keydown', onKeyDown);
   }, [menuOpen, isExpressionMode, handleAction, insertToken]);
 
+  const replaceExpression = (value: string) => {
+    activeInput.clearActiveInput();
+    setUndoStack((u) => [...u.slice(-29), expression]);
+    setExpression(value);
+    setCursorPos(value.length);
+    setCommittedResult(null);
+    setDisplayFormat('DEC');
+    setHistoryNavIdx(-1);
+  };
+
+  const useCalculationValue = (value: string) => {
+    setMode('CALCULATE');
+    replaceExpression(value);
+  };
+
   const renderModePanel = () => {
     if (mode === 'BASE_N') {
       return (
@@ -669,17 +699,18 @@ export function App() {
     if (mode === 'FORMULAS') {
       return (
         <FormulasPanel
+          formulasStored={formulasStored}
           formulas={formulas}
+          scope={scope}
+          history={history}
+          onSettings={() => setAiSettingsOpen(true)}
+          onUseResult={useCalculationValue}
           angleUnit={angleUnit}
-          onSaveFormula={(f) =>
-            setFormulas((prev) => {
-              const exists = prev.some((p) => p.id === f.id);
-              return exists ? prev.map((p) => (p.id === f.id ? f : p)) : [...prev, f];
-            })
-          }
-          onDeleteFormula={(id) =>
-            setFormulas((prev) => prev.filter((p) => p.id !== id))
-          }
+          onSaveFormula={(f) => {
+            const exists = formulas.some((p) => p.id === f.id);
+            updateFormulas(exists ? formulas.map((p) => (p.id === f.id ? f : p)) : [...formulas, f]);
+          }}
+          onDeleteFormula={(id) => updateFormulas(formulas.filter((p) => p.id !== id))}
           onInsertIntoCalculate={(fnCallPrefix) => {
             modeBridgeRef.current = {};
             activeInput.clearActiveInput();
@@ -727,6 +758,7 @@ export function App() {
   };
 
   return (
+    <OpenAiSettings.Provider value={() => setAiSettingsOpen(true)}>
     <div className="min-h-dvh w-full flex flex-col items-center p-2 sm:p-4">
       <div className="w-full max-w-[440px] my-auto flex flex-col gap-3 rounded-2xl border cl-app-shell p-3 sm:p-4">
         {/* Brand Header */}
@@ -739,6 +771,7 @@ export function App() {
           </div>
           <div className="flex items-center gap-2 shrink-0">
             <span className="text-[10px] font-mono cl-brand-meta">Natural-V.P.A.M.</span>
+            <AiSettingsButton open={aiSettingsOpen} setOpen={setAiSettingsOpen} />
             <button
               type="button"
               onClick={() => setTheme((t) => (t === 'light' ? 'dark' : 'light'))}
@@ -759,7 +792,15 @@ export function App() {
             livePreview={livePreview}
             committedResult={committedResult}
             angleUnit={angleUnit}
-            onToggleAngle={() => setAngleUnit((u) => (u === 'DEG' ? 'RAD' : 'DEG'))}
+            onToggleAngle={toggleAngle}
+            onFix={(fixed) => {
+              if (!safeScalarExpression(fixed, formulas.map(f => f.name))) {
+                throw new Error('Could not verify the proposed expression. Your input is unchanged.');
+              }
+              const checked = evaluateExpression(fixed, angleUnit, mode, scope, formulas);
+              if (checked.isError || checked.rawValue === null) throw new Error('The proposed fix still gives an error.');
+              replaceExpression(fixed);
+            }}
             mode={mode}
             shiftActive={shiftActive}
             alphaActive={alphaActive}
@@ -767,26 +808,8 @@ export function App() {
             history={history}
             historyOpen={historyOpen}
             onToggleHistory={() => setHistoryOpen((o) => !o)}
-            onSelectHistory={(expr) => {
-              activeInput.clearActiveInput();
-              setMode('CALCULATE');
-              setUndoStack((u) => [...u.slice(-29), expression]);
-              setExpression(expr);
-              setCursorPos(expr.length);
-              setCommittedResult(null);
-              setDisplayFormat('DEC');
-              setHistoryNavIdx(-1);
-            }}
-            onSelectResult={(value) => {
-              activeInput.clearActiveInput();
-              setMode('CALCULATE');
-              setUndoStack((u) => [...u.slice(-29), expression]);
-              setExpression(value);
-              setCursorPos(value.length);
-              setCommittedResult(null);
-              setDisplayFormat('DEC');
-              setHistoryNavIdx(-1);
-            }}
+            onSelectHistory={useCalculationValue}
+            onSelectResult={useCalculationValue}
             onUpdateHistoryLabel={(id, label) =>
               setHistory((prev) => prev.map((h) => (h.id === id ? { ...h, label } : h)))
             }
@@ -896,6 +919,7 @@ export function App() {
             formulas={formulas}
             onUpdateScope={(updates) => setScope((prev) => ({ ...prev, ...updates }))}
             onEvaluateWithVars={(overrideScope) => handleEvaluate(overrideScope)}
+            onFixExpression={replaceExpression}
             onClose={() => setSolveCalcMode(null)}
           />
         )}
@@ -917,6 +941,7 @@ export function App() {
         />
       </div>
     </div>
+    </OpenAiSettings.Provider>
   );
 }
 
