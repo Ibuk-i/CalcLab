@@ -4,6 +4,25 @@ import { defineConfig } from 'vite';
 import { VitePWA } from 'vite-plugin-pwa';
 
 export default defineConfig({
+  build: {
+    rolldownOptions: {
+      output: {
+        codeSplitting: {
+          groups: [
+            { name: 'react', test: /node_modules[\\/](react|react-dom|scheduler)[\\/]/ },
+            { name: 'katex', test: /node_modules[\\/]katex[\\/]/ },
+            {
+              name: 'math-core',
+              test: /mathjs[\\/]lib[\\/]esm[\\/](core|expression|type|utils)[\\/]/,
+              priority: 1,
+              includeDependenciesRecursively: true,
+            },
+            { name: 'mathjs', test: /node_modules[\\/]mathjs[\\/]/ },
+          ],
+        },
+      },
+    },
+  },
   plugins: [
     react(),
     tailwindcss(),
