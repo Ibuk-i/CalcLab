@@ -1,6 +1,7 @@
+import { buildRangeXList } from '../engine/panelMath';
 import React, { useMemo, useState } from 'react';
 import { Play, Plus, Trash2 } from 'lucide-react';
-import { evaluateExpression, formatNum } from '../engine/mathEngine';
+import { evaluateExpression } from '../engine/mathEngine';
 import type { AngleUnit, CustomFormula, VariableScope } from '../engine/types';
 
 /* -------------------------------------------------------------------------- */
@@ -15,28 +16,6 @@ interface TablePanelProps {
   angleUnit: AngleUnit;
   scope?: VariableScope;
   formulas?: CustomFormula[];
-}
-
-function buildRangeXList(startStr: string, endStr: string, stepStr: string, maxRows: number): { list: string[]; error?: string } {
-  const s = Number(startStr);
-  const e = Number(endStr);
-  const st = Number(stepStr);
-  if (!Number.isFinite(s) || !Number.isFinite(e) || !Number.isFinite(st) || st === 0) {
-    return { list: [], error: 'Syntax ERROR: check Start, End, Step' };
-  }
-  const absStep = Math.abs(st);
-  const dir = e >= s ? 1 : -1;
-  const count = Math.floor(Math.abs(e - s) / absStep + 1e-9) + 1;
-  if (count > maxRows) {
-    return { list: [], error: `Range ERROR: exceeds max ${maxRows} rows` };
-  }
-  const out: string[] = [];
-  for (let i = 0; i < count; i++) {
-    const x = s + dir * i * absStep;
-    const cleanX = Math.abs(x) < 1e-12 ? 0 : x;
-    out.push(formatNum(cleanX, 9));
-  }
-  return { list: out };
 }
 
 export const TablePanel: React.FC<TablePanelProps> = ({
@@ -105,14 +84,14 @@ export const TablePanel: React.FC<TablePanelProps> = ({
       const prev = Number(xCells[idx - 1]);
       if (Number.isFinite(prev)) {
         e.preventDefault();
-        const nextVal = formatNum(prev + stepNum, 9);
+        const nextVal = String(Number((prev + stepNum).toPrecision(15)));
         setXCells((p) => p.map((v, i) => (i === idx ? nextVal : v)));
       }
     } else if (idx > 0 && e.key === '-' && xCells[idx] === '') {
       const prev = Number(xCells[idx - 1]);
       if (Number.isFinite(prev)) {
         e.preventDefault();
-        const nextVal = formatNum(prev - stepNum, 9);
+        const nextVal = String(Number((prev - stepNum).toPrecision(15)));
         setXCells((p) => p.map((v, i) => (i === idx ? nextVal : v)));
       }
     }
@@ -301,7 +280,7 @@ export const TablePanel: React.FC<TablePanelProps> = ({
         onClick={() => {
           const last = Number(xCells[xCells.length - 1]);
           const st = Math.abs(Number(step) || 1);
-          const nextX = Number.isFinite(last) ? formatNum(last + st, 9) : '0';
+          const nextX = Number.isFinite(last) ? String(Number((last + st).toPrecision(15))) : '0';
           setXCells((p) => [...p, nextX]);
         }}
         className="w-full py-0.5 rounded bg-lab-deep/60 hover:bg-lab-bar/50 text-lab-ink text-[10px] cursor-pointer flex items-center justify-center gap-1 disabled:opacity-40"

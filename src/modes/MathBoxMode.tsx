@@ -1,3 +1,4 @@
+import { rollDie, tossCoin } from '../engine/panelMath';
 import React, { useMemo, useState } from 'react';
 import { Coins, Dices, RotateCcw } from 'lucide-react';
 import { formatNum } from '../engine/mathEngine';
@@ -49,7 +50,7 @@ export const MathBoxPanel: React.FC = () => {
     let nextSumTotal = diceSumTotal;
 
     for (let t = 0; t < times; t++) {
-      const roll = Array.from({ length: count }, () => Math.floor(Math.random() * 6) + 1);
+      const roll = Array.from({ length: count }, () => rollDie());
       batches.push(roll);
       for (const v of roll) {
         nextCounts[v - 1] += 1;
@@ -72,7 +73,7 @@ export const MathBoxPanel: React.FC = () => {
     let nextTails = tails;
 
     for (let t = 0; t < times; t++) {
-      const toss = Array.from({ length: count }, () => (Math.random() < 0.5 ? 'H' : 'T') as CoinFace);
+      const toss = Array.from({ length: count }, () => tossCoin());
       batches.push(toss);
       for (const c of toss) {
         if (c === 'H') nextHeads += 1;

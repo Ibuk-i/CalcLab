@@ -325,19 +325,26 @@ export const MatrixPanel: React.FC<MatrixPanelProps> = ({
         setError(`Dimension ERROR: ${solveSlot} is undefined`);
         return;
       }
-      if (mat.rows !== mat.cols) {
-        setError(`Dimension ERROR: ${op === 'TRN' ? 'Transpose' : op === 'DET' ? 'Det' : 'Ax=b / Inv'} requires square ${solveSlot} (${mat.rows}×${mat.cols})`);
+      if (op !== 'TRN' && mat.rows !== mat.cols) {
+        setError(`Dimension ERROR: ${op === 'DET' ? 'Det' : 'Ax=b / Inv'} requires square ${solveSlot} (${mat.rows}×${mat.cols})`);
         return;
       }
       try {
         const A = math.matrix(parseMatrixCells(mat.cells, angleUnit));
-        if (op !== 'TRN') {
-          const detVal = math.det(A);
+        if (op === 'SOLVE' || op === 'INV') {
+          // Scale rows before checking rank so tiny, well-conditioned matrices work.
+          const scaled = A.toArray() as { re: number; im: number }[][];
+          const normalized = scaled.map(row => {
+            const scale = Math.max(...row.map(z => Math.hypot(z.re, z.im)));
+            if (!scale) throw new Error('Singular matrix');
+            return row.map(z => math.complex(z.re / scale, z.im / scale));
+          });
+          const detVal = math.det(math.matrix(normalized));
           const detAbs = math.isComplex(detVal)
             ? Math.hypot(detVal.re, detVal.im)
             : Math.abs(Number(detVal));
           // mathjs lusolve can return bogus values for singular systems, so guard via det
-          if (!Number.isFinite(detAbs) || detAbs < 1e-13) {
+          if (!Number.isFinite(detAbs) || detAbs <= Number.EPSILON * mat.rows) {
             setError(SINGULAR_ERROR);
             return;
           }

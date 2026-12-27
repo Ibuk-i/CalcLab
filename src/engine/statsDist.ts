@@ -47,34 +47,32 @@ export interface TwoVarStats {
   maxY: number;
 }
 
-function medianSorted(arr: number[]): number {
-  const m = arr.length;
-  if (m === 0) return 0;
-  const mid = Math.floor(m / 2);
-  return m % 2 === 1 ? arr[mid] : (arr[mid - 1] + arr[mid]) / 2;
-}
-
 export function compute1VarStats(rows: { x: number; freq: number }[]): OneVarStats | null {
-  const expanded: number[] = [];
-  for (const r of rows) {
-    if (!Number.isFinite(r.x) || !Number.isFinite(r.freq)) continue;
-    const f = Math.max(0, Math.round(r.freq));
-    for (let i = 0; i < Math.min(f, 5000); i++) expanded.push(r.x);
-  }
-  const n = expanded.length;
-  if (n === 0) return null;
-
-  expanded.sort((a, b) => a - b);
-  const sumX = expanded.reduce((acc, v) => acc + v, 0);
-  const sumX2 = expanded.reduce((acc, v) => acc + v * v, 0);
+  const sorted = rows.filter(r => Number.isFinite(r.x) && Number.isFinite(r.freq) && r.freq > 0)
+    .map(r => ({ x: r.x, freq: Math.round(r.freq) }))
+    .filter(r => r.freq > 0)
+    .sort((a, b) => a.x - b.x);
+  const n = sorted.reduce((sum, r) => sum + r.freq, 0);
+  if (!n) return null;
+  const sumX = sorted.reduce((sum, r) => sum + r.freq * r.x, 0);
+  const sumX2 = sorted.reduce((sum, r) => sum + r.freq * r.x ** 2, 0);
   const mean = sumX / n;
-  const popVar = Math.max(0, sumX2 / n - mean * mean);
-  const sampVar = n > 1 ? Math.max(0, (sumX2 - n * mean * mean) / (n - 1)) : 0;
-
-  const mid = Math.floor(n / 2);
-  const lower = expanded.slice(0, mid);
-  const upper = n % 2 === 0 ? expanded.slice(mid) : expanded.slice(mid + 1);
-
+  const ss = sorted.reduce((sum, r) => sum + r.freq * (r.x - mean) ** 2, 0);
+  const popVar = ss / n;
+  const sampVar = n > 1 ? ss / (n - 1) : 0;
+  // Look up order statistics without expanding or truncating frequencies.
+  const at = (index: number) => {
+    for (const r of sorted) {
+      if (index < r.freq) return r.x;
+      index -= r.freq;
+    }
+    return sorted[sorted.length - 1].x;
+  };
+  const median = (start: number, length: number) => {
+    const mid = start + Math.floor(length / 2);
+    return length % 2 ? at(mid) : (at(mid - 1) + at(mid)) / 2;
+  };
+  const half = Math.floor(n / 2);
   return {
     n,
     mean,
@@ -84,11 +82,11 @@ export function compute1VarStats(rows: { x: number; freq: number }[]): OneVarSta
     popStd: Math.sqrt(popVar),
     sampVar,
     sampStd: Math.sqrt(sampVar),
-    min: expanded[0],
-    q1: lower.length ? medianSorted(lower) : expanded[0],
-    med: medianSorted(expanded),
-    q3: upper.length ? medianSorted(upper) : expanded[n - 1],
-    max: expanded[n - 1],
+    min: at(0),
+    q1: half ? median(0, half) : at(0),
+    med: median(0, n),
+    q3: half ? median(n - half, half) : at(0),
+    max: at(n - 1),
   };
 }
 
@@ -101,7 +99,7 @@ export function compute2VarStats(rows: { x: number; y: number; freq?: number }[]
   for (const r of rows) {
     if (!Number.isFinite(r.x) || !Number.isFinite(r.y)) continue;
     const w = r.freq === undefined ? 1 : Math.max(0, r.freq);
-    if (w <= 0) continue;
+    if (!Number.isFinite(w) || w <= 0) continue;
     const x = r.x;
     const y = r.y;
     const x2 = x * x;
@@ -123,10 +121,16 @@ export function compute2VarStats(rows: { x: number; y: number; freq?: number }[]
   if (n <= 0) return null;
   const meanX = sumX / n;
   const meanY = sumY / n;
-  const popVarX = Math.max(0, sumX2 / n - meanX * meanX);
-  const popVarY = Math.max(0, sumY2 / n - meanY * meanY);
-  const sampVarX = n > 1 ? Math.max(0, (sumX2 - n * meanX * meanX) / (n - 1)) : 0;
-  const sampVarY = n > 1 ? Math.max(0, (sumY2 - n * meanY * meanY) / (n - 1)) : 0;
+  let ssX = 0, ssY = 0;
+  for (const { x, y, freq = 1 } of rows) {
+    if (!Number.isFinite(x) || !Number.isFinite(y) || !Number.isFinite(freq) || freq <= 0) continue;
+    ssX += freq * (x - meanX) ** 2;
+    ssY += freq * (y - meanY) ** 2;
+  }
+  const popVarX = ssX / n;
+  const popVarY = ssY / n;
+  const sampVarX = n > 1 ? ssX / (n - 1) : 0;
+  const sampVarY = n > 1 ? ssY / (n - 1) : 0;
 
   return {
     n,
@@ -235,17 +239,18 @@ export function computeRegression(
     }
   }
 
-  let su = 0, sv = 0, su2 = 0, sv2 = 0, suv = 0;
+  const meanU = transformed.reduce((sum, t) => sum + t.w * t.u, 0) / nTotal;
+  const meanV = transformed.reduce((sum, t) => sum + t.w * t.v, 0) / nTotal;
+  let uu = 0, vv = 0, uv = 0;
   for (const { u, v, w } of transformed) {
-    su += w * u; sv += w * v; su2 += w * u * u; sv2 += w * v * v; suv += w * u * v;
+    uu += w * (u - meanU) ** 2;
+    vv += w * (v - meanV) ** 2;
+    uv += w * (u - meanU) * (v - meanV);
   }
-  const denom = nTotal * su2 - su * su;
-  if (Math.abs(denom) < 1e-14) return { error: 'Cannot fit vertical data' };
-
-  const B = (nTotal * suv - su * sv) / denom;
-  const A = (sv - B * su) / nTotal;
-  const rDenom = Math.sqrt(Math.max(0, (nTotal * su2 - su * su) * (nTotal * sv2 - sv * sv)));
-  const r = rDenom === 0 ? 1 : (nTotal * suv - su * sv) / rDenom;
+  if (uu === 0) return { error: 'Cannot fit vertical data' };
+  const B = uv / uu;
+  const A = meanV - B * meanU;
+  const r = vv === 0 ? 0 : uv / Math.sqrt(uu * vv);
   const r2 = r * r;
 
   if (model === 'LINEAR') {
@@ -362,15 +367,7 @@ export function xToStandardT(x: number, mean: number, popStd: number): number | 
 /* -------------------------------------------------------------------------- */
 
 function erf(x: number): number {
-  const sign = x >= 0 ? 1 : -1;
-  const a = Math.abs(x);
-  const t = 1 / (1 + 0.3275911 * a);
-  const y =
-    1 -
-    (((((1.061405429 * t - 1.453152027) * t + 1.421413741) * t - 0.284496736) * t + 0.254829592) *
-      t) *
-      Math.exp(-a * a);
-  return sign * y;
+  return math.erf(x);
 }
 
 export function normalPD(x: number, mu: number, sigma: number): number {
@@ -414,17 +411,11 @@ export function invNormalCD(area: number, mu: number, sigma: number): number {
   return mu + z * sigma;
 }
 
-function logGamma(n: number): number {
-  let acc = 0;
-  for (let i = 2; i < n; i++) acc += Math.log(i);
-  return acc;
-}
-
 export function binomialPD(k: number, n: number, p: number): number {
   if (k < 0 || k > n || p < 0 || p > 1) return 0;
   if (p === 0) return k === 0 ? 1 : 0;
   if (p === 1) return k === n ? 1 : 0;
-  const logComb = logGamma(n + 1) - logGamma(k + 1) - logGamma(n - k + 1);
+  const logComb = math.lgamma(n + 1) - math.lgamma(k + 1) - math.lgamma(n - k + 1);
   return Math.exp(logComb + k * Math.log(p) + (n - k) * Math.log(1 - p));
 }
 
@@ -436,7 +427,7 @@ export function binomialCD(k: number, n: number, p: number): number {
 
 export function poissonPD(k: number, lambda: number): number {
   if (k < 0 || lambda <= 0) return 0;
-  return Math.exp(-lambda + k * Math.log(lambda) - logGamma(k + 1));
+  return Math.exp(-lambda + k * Math.log(lambda) - math.lgamma(k + 1));
 }
 
 export function poissonCD(k: number, lambda: number): number {
@@ -533,6 +524,11 @@ function preprocessSheetImplicitMul(expr: string): string {
 /**
  * Evaluate a single spreadsheet formula/expression string against current cell values.
  */
+function sheetNumber(value: number | string | undefined): number | undefined {
+  if (typeof value === 'string' && value.startsWith('#')) throw new Error(value);
+  return typeof value === 'number' ? value : undefined;
+}
+
 export function evaluateSpreadsheet(grid: string[][]): (number | string)[][] {
   const cache: (number | string | null)[][] = grid.map((row) => row.map(() => null));
   const visiting = new Set<string>();
@@ -578,7 +574,7 @@ export function evaluateSpreadsheet(grid: string[][]): (number | string)[][] {
         const coords = expandRange(range);
         if (coords.length === 0) throw new Error('Invalid range');
         const vals = coords
-          .map(({ r: rr, c: cc }) => evalCell(rr, cc))
+          .map(({ r: rr, c: cc }) => sheetNumber(evalCell(rr, cc)))
           .filter((v): v is number => typeof v === 'number' && Number.isFinite(v));
         if (vals.length === 0) return '0';
         const upper = fn.toUpperCase();
@@ -599,9 +595,7 @@ export function evaluateSpreadsheet(grid: string[][]): (number | string)[][] {
         if (/[a-zA-Z_]/.test(prev)) return m;
         const ref = parseCellRef(m);
         if (!ref) return m;
-        const v = evalCell(ref.r, ref.c);
-        if (v === '#CYCLE') throw new Error('#CYCLE');
-        if (v === '#REF!') throw new Error('#REF!');
+        const v = sheetNumber(evalCell(ref.r, ref.c));
         return typeof v === 'number' ? `(${v})` : '0';
       });
 
@@ -639,7 +633,7 @@ export function evalSpreadsheetConstant(raw: string, grid: string[][]): number |
       const coords = expandRange(range);
       if (coords.length === 0) throw new Error('Invalid range');
       const vals = coords
-        .map(({ r, c }) => snapshot[r]?.[c])
+        .map(({ r, c }) => sheetNumber(snapshot[r]?.[c]))
         .filter((v): v is number => typeof v === 'number' && Number.isFinite(v));
       if (vals.length === 0) return '0';
       const upper = fn.toUpperCase();
@@ -653,7 +647,7 @@ export function evalSpreadsheetConstant(raw: string, grid: string[][]): number |
       if (/[a-zA-Z_]/.test(prev)) return m;
       const ref = parseCellRef(m);
       if (!ref) return m;
-      const v = snapshot[ref.r]?.[ref.c];
+      const v = sheetNumber(snapshot[ref.r]?.[ref.c]);
       return typeof v === 'number' ? `(${v})` : '0';
     });
     const res = Number(math.evaluate(normalizeOperators(expr)));
@@ -734,7 +728,7 @@ export function solvePolyInequalityDetailed(
 
   // Strip leading zeros for true degree
   let trimmed = [...coeffs];
-  while (trimmed.length > 1 && Math.abs(trimmed[0]) < 1e-12) trimmed.shift();
+  while (trimmed.length > 1 && trimmed[0] === 0) trimmed.shift();
 
   // Constant polynomial case (e.g. 0x² + 0x + c)
   if (trimmed.length === 1) {
@@ -749,9 +743,9 @@ export function solvePolyInequalityDetailed(
   const realRoots: number[] = [];
   for (const r of rootsInfo) {
     if (!r.isComplex) {
-      const val = Number(r.rect);
-      if (Number.isFinite(val) && !realRoots.some((x) => Math.abs(x - val) < 1e-7)) {
-        realRoots.push(Math.abs(val) < 1e-10 ? 0 : val);
+      const val = r.raw.re;
+      if (Number.isFinite(val) && !realRoots.some((x) => Math.abs(x - val) <= 1e-12 * Math.max(Math.abs(x), Math.abs(val)))) {
+        realRoots.push(val);
       }
     }
   }
@@ -760,8 +754,8 @@ export function solvePolyInequalityDetailed(
   const evalPoly = (x: number) =>
     trimmed.reduce((acc, c, idx) => acc + c * Math.pow(x, trimmed.length - 1 - idx), 0);
 
-  const check = (val: number) =>
-    op === '>' ? val > 1e-10 : op === '>=' ? val >= -1e-9 : op === '<' ? val < -1e-10 : val <= 1e-9;
+  // Each probe is strictly between roots, so only its sign matters.
+  const check = (val: number) => op === '>' || op === '>=' ? val > 0 : val < 0;
 
   const bounds = [-Infinity, ...realRoots, Infinity];
   const rawSegments: { lo: number; hi: number }[] = [];
@@ -801,7 +795,17 @@ export function solvePolyInequalityDetailed(
   }
 
   // Handle strict inequality excluding only isolated roots (e.g. x² > 0 => x ≠ 0)
+  // Even-multiplicity zeros can be isolated from other solution intervals.
+  if (inclusive) {
+    for (const root of realRoots) {
+      if (!rawSegments.some(({ lo, hi }) => lo <= root && root <= hi)) {
+        rawSegments.push({ lo: root, hi: root });
+      }
+    }
+    rawSegments.sort((a, b) => a.lo - b.lo);
+  }
   const intervalStrs = rawSegments.map(({ lo, hi }) => {
+    if (lo === hi) return '{' + formatNum(lo, 6) + '}';
     const leftBr = lo === -Infinity ? '(' : inclusive ? '[' : '(';
     const rightBr = hi === Infinity ? ')' : inclusive ? ']' : ')';
     const loStr = lo === -Infinity ? '-∞' : formatNum(lo, 6);
@@ -810,6 +814,7 @@ export function solvePolyInequalityDetailed(
   });
 
   const algStrs = rawSegments.map(({ lo, hi }) => {
+    if (lo === hi) return 'x = ' + formatNum(lo, 6);
     if (lo === -Infinity) return `x ${sym} ${formatNum(hi, 6)}`;
     if (hi === Infinity) return `${formatNum(lo, 6)} ${sym} x`;
     return `${formatNum(lo, 6)} ${sym} x ${sym} ${formatNum(hi, 6)}`;

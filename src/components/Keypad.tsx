@@ -501,7 +501,7 @@ export const Keypad: React.FC<KeypadProps> = ({
         ))}
         <button
           type="button"
-          onClick={() => onInsert('+')}
+          onClick={() => onInsert(shiftActive ? 'Pol(' : '+')}
           className="calc-key calc-key--function cl-num-key"
         >
           <span className="cl-num-key__secondary">
@@ -511,7 +511,7 @@ export const Keypad: React.FC<KeypadProps> = ({
         </button>
         <button
           type="button"
-          onClick={() => onInsert('−')}
+          onClick={() => onInsert(shiftActive ? 'Rec(' : '−')}
           className="calc-key calc-key--function cl-num-key"
         >
           <span className="cl-num-key__secondary">

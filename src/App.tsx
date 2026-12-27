@@ -236,6 +236,8 @@ export function App() {
 
   const livePreview = useMemo(() => {
     if (!isExpressionMode || !expression.trim()) return null;
+    // Committing updates Ans and possibly x/y. Re-evaluation would use the new values.
+    if (committedResult) return committedResult.isError ? null : committedResult;
     try {
       const res = evaluateExpression(expression, angleUnit, mode, scope, formulas);
       // Partial or invalid unit expressions stay silent while typing.
@@ -243,7 +245,7 @@ export function App() {
     } catch {
       return null;
     }
-  }, [expression, angleUnit, mode, scope, formulas, isExpressionMode]);
+  }, [expression, angleUnit, mode, scope, formulas, isExpressionMode, committedResult]);
 
   const insertToken = useCallback(
     (token: string) => {
@@ -261,23 +263,17 @@ export function App() {
         return;
       }
 
-      setExpression((prev) => {
-        setUndoStack((u) => [...u.slice(-29), prev]);
-        // If user just pressed = and starts typing an operator, prepend Ans
-        const startsWithOp = /^[+−×÷^²³⁻¹]/.test(token);
-        if (committedResult && !committedResult.isError && prev === '' && startsWithOp) {
-          const next = 'Ans' + token;
-          setCursorPos(next.length);
-          return next;
-        }
-        const before = prev.slice(0, cursorPos);
-        const after = prev.slice(cursorPos);
-        const next = before + token + after;
-        setCursorPos(before.length + token.length);
-        return next;
-      });
+      setUndoStack((u) => [...u.slice(-29), expression]);
+      const finished = committedResult && !committedResult.isError;
+      const continuesAnswer = /^[+−×÷^²³⁻!*/-]/.test(token) || token.startsWith(' to ');
+      const before = finished ? (continuesAnswer ? 'Ans' : '') : expression.slice(0, cursorPos);
+      const after = finished ? '' : expression.slice(cursorPos);
+      setExpression(before + token + after);
+      setCursorPos(before.length + token.length);
+      setCommittedResult(null);
+      setDisplayFormat('DEC');
     },
-    [cursorPos, committedResult, activeInput]
+    [cursorPos, expression, committedResult, activeInput]
   );
 
   const handleEvaluate = useCallback((overrideScope?: VariableScope) => {
@@ -290,7 +286,7 @@ export function App() {
     setAlphaActive(false);
 
     if (!res.isError && res.rawValue !== null) {
-      setScope((prev) => ({ ...prev, ...activeScope, Ans: res.rawValue }));
+      setScope((prev) => ({ ...prev, ...activeScope, ...res.coordinates, Ans: res.rawValue }));
       const entry: HistoryEntry = {
         id: `${Date.now()}-${Math.random().toString(36).slice(2, 7)}`,
         expression,
@@ -344,6 +340,7 @@ export function App() {
         case 'DEL':
           if (activeInput.backspaceActive()) return;
           if (cursorPos > 0) {
+            setCommittedResult(null);
             setUndoStack((u) => [...u.slice(-29), expression]);
             setExpression((prev) => prev.slice(0, cursorPos - 1) + prev.slice(cursorPos));
             setCursorPos((p) => Math.max(0, p - 1));
@@ -352,6 +349,7 @@ export function App() {
         case 'UNDO':
           if (activeInput.undoActive()) return;
           if (undoStack.length > 0) {
+            setCommittedResult(null);
             const prevExpr = undoStack[undoStack.length - 1];
             setUndoStack((u) => u.slice(0, -1));
             setExpression(prevExpr);
@@ -438,14 +436,17 @@ export function App() {
           break;
         case 'LEFT':
           if (activeInput.moveActiveCursor(-1)) return;
+          setCommittedResult(null);
           setCursorPos((p) => Math.max(0, p - 1));
           break;
         case 'RIGHT':
           if (activeInput.moveActiveCursor(1)) return;
+          setCommittedResult(null);
           setCursorPos((p) => Math.min(expression.length, p + 1));
           break;
         case 'UP':
           if (history.length > 0) {
+            setCommittedResult(null);
             const nextIdx = Math.min(history.length - 1, historyNavIdx + 1);
             setHistoryNavIdx(nextIdx);
             const expr = history[nextIdx].expression;
@@ -455,12 +456,14 @@ export function App() {
           break;
         case 'DOWN':
           if (historyNavIdx > 0) {
+            setCommittedResult(null);
             const nextIdx = historyNavIdx - 1;
             setHistoryNavIdx(nextIdx);
             const expr = history[nextIdx].expression;
             setExpression(expr);
             setCursorPos(expr.length);
           } else if (historyNavIdx === 0) {
+            setCommittedResult(null);
             setHistoryNavIdx(-1);
             setExpression('');
             setCursorPos(0);
@@ -795,6 +798,7 @@ export function App() {
             onFocusMainDisplay={() => activeInput.clearActiveInput()}
             onMoveCursor={(pos) => {
               activeInput.clearActiveInput();
+              setCommittedResult(null);
               setCursorPos(pos);
             }}
             parameterHint={parameterHint}

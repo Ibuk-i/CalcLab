@@ -1,5 +1,5 @@
 import { type Complex } from 'mathjs';
-import { cleanZero, formatComplexDual, formatNum, math, normalizeOperators } from './mathEngine';
+import { cleanZero, formatComplexDual, formatNum, math, evaluateExpression } from './mathEngine';
 import type { AngleUnit, BaseType } from './types';
 
 /* -------------------------------------------------------------------------- */
@@ -39,17 +39,8 @@ export function formatBaseN(val: number, base: BaseType): string {
 export function parseCellToComplex(cell: string, angleUnit: AngleUnit): Complex {
   const trimmed = cell.trim();
   if (!trimmed) return math.complex(0, 0);
-  const toRad = (x: number) => (angleUnit === 'DEG' ? (x * Math.PI) / 180 : x);
-  const normalized = normalizeOperators(trimmed);
-  let val: unknown;
-  try {
-    val = math.evaluate(normalized, {
-      phasor: (r: number, theta: number) => math.complex({ r: Number(r), phi: toRad(Number(theta)) }),
-    });
-  } catch {
-    throw new Error(`Syntax ERROR: invalid cell "${cell}" (use 3, 3+4i, 3+j4, or 10∠-30)`);
-  }
-  if (math.isComplex(val)) return val as Complex;
+  const { rawValue: val } = evaluateExpression(trimmed, angleUnit, 'COMPLEX');
+  if (math.isComplex(val)) return val;
   if (typeof val === 'number' && Number.isFinite(val)) return math.complex(val, 0);
   throw new Error(`Syntax ERROR: invalid cell "${cell}" (use 3, 3+4i, 3+j4, or 10∠-30)`);
 }
@@ -152,6 +143,16 @@ export function evaluateVectorOp(
  * Solve linear system A * x = b using math.lusolve
  */
 export function solveLinearSystem(A: number[][], b: number[]): string[] {
+  // lusolve may return one arbitrary solution for a rank-deficient system.
+  const scaled = A.map(row => {
+    const scale = Math.max(...row.map(Math.abs));
+    if (!scale) throw new Error('Singular system');
+    return row.map(v => v / scale);
+  });
+  const { U } = math.lup(scaled);
+  if ((U as number[][]).some((row, i) => Math.abs(row[i]) <= Number.EPSILON * A.length)) {
+    throw new Error('Singular system');
+  }
   const sol = math.lusolve(A, b) as number[][];
   return sol.map((row) => formatNum(cleanZero(row[0]), 8));
 }
@@ -160,10 +161,10 @@ export function solveLinearSystem(A: number[][], b: number[]): string[] {
  * Solve polynomial a_n x^n + ... + a_0 = 0 using Durand-Kerner method.
  * coeffs[0] is leading coefficient a_n.
  */
-export function solvePolynomial(coeffs: number[], angleUnit: AngleUnit): { rect: string; polar: string; isComplex: boolean }[] {
+export function solvePolynomial(coeffs: number[], angleUnit: AngleUnit): { raw: Complex; rect: string; polar: string; isComplex: boolean }[] {
   // Strip leading zeros
   let c = [...coeffs];
-  while (c.length > 1 && Math.abs(c[0]) < 1e-12) {
+  while (c.length > 1 && c[0] === 0) {
     c.shift();
   }
   const deg = c.length - 1;
@@ -176,21 +177,45 @@ export function solvePolynomial(coeffs: number[], angleUnit: AngleUnit): { rect:
   if (deg === 1) {
     const r = math.complex(-monic[1], 0);
     const dual = formatComplexDual(r, angleUnit);
-    return [{ rect: dual.rectText, polar: dual.polarText, isComplex: false }];
+    return [{ raw: r, rect: dual.rectText, polar: dual.polarText, isComplex: false }];
   }
 
   if (deg === 2) {
     const b = monic[1];
     const d = monic[2];
     const disc = b * b - 4 * d;
+    // Use the product of roots to avoid cancellation in the smaller root.
+    const q = -0.5 * (b + (b < 0 ? -1 : 1) * Math.sqrt(Math.max(0, disc)));
+    const other = q === 0 ? 0 : d / q;
     const roots: Complex[] =
       disc >= 0
-        ? [math.complex((-b + Math.sqrt(disc)) / 2, 0), math.complex((-b - Math.sqrt(disc)) / 2, 0)]
+        ? [math.complex(Math.max(q, other), 0), math.complex(Math.min(q, other), 0)]
         : [math.complex(-b / 2, Math.sqrt(-disc) / 2), math.complex(-b / 2, -Math.sqrt(-disc) / 2)];
     return roots.map((r) => {
       const dual = formatComplexDual(r, angleUnit);
-      return { rect: dual.rectText, polar: dual.polarText, isComplex: Math.abs(r.im) > 1e-10 };
+      return { raw: r, rect: dual.rectText, polar: dual.polarText, isComplex: r.im !== 0 };
     });
+  }
+
+  // Repeated real roots are also roots of the derivative. Deflate only
+  // after checking the remainder against the polynomial's rounding error.
+  const derivative = monic.slice(0, deg).map((a, i) => a * (deg - i));
+  for (const point of solvePolynomial(derivative, angleUnit)) {
+    if (point.isComplex) continue;
+    const x = point.raw.re;
+    if (!Number.isFinite(x)) continue;
+    const quotient = [1];
+    let scale = 1;
+    for (const a of monic.slice(1)) {
+      quotient.push(quotient[quotient.length - 1] * x + a);
+      scale = scale * Math.abs(x) + Math.abs(a);
+    }
+    const remainder = quotient.pop()!;
+    if (Number.isFinite(scale) && Math.abs(remainder) <= 8 * Number.EPSILON * scale) {
+      const dual = formatComplexDual(math.complex(x, 0), angleUnit);
+      return [{ raw: math.complex(x, 0), rect: dual.rectText, polar: dual.polarText, isComplex: false },
+        ...solvePolynomial(quotient, angleUnit)];
+    }
   }
 
   // Durand-Kerner for degree 3+
@@ -229,6 +254,6 @@ export function solvePolynomial(coeffs: number[], angleUnit: AngleUnit): { rect:
   return roots.map((r) => {
     const cleanR = math.complex(cleanZero(r.re), Math.abs(r.im) < 1e-9 ? 0 : r.im);
     const dual = formatComplexDual(cleanR, angleUnit);
-    return { rect: dual.rectText, polar: dual.polarText, isComplex: Math.abs(cleanR.im) > 1e-9 };
+    return { raw: cleanR, rect: dual.rectText, polar: dual.polarText, isComplex: cleanR.im !== 0 };
   });
 }

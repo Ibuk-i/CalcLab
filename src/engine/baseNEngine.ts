@@ -8,6 +8,11 @@ export interface BaseNOptnAction {
 const INT32_MIN = -2147483648;
 const INT32_MAX = 2147483647;
 
+function checkedInt(value: number): number {
+  if (value < INT32_MIN || value > INT32_MAX) throw new Error('Math ERROR: 32-bit overflow');
+  return value | 0;
+}
+
 const BASE_RADIX: Record<BaseType, number> = {
   DEC: 10,
   HEX: 16,
@@ -260,8 +265,8 @@ export function evaluateBaseNExpression(rawExpr: string, activeBase: BaseType): 
     while (peek().type === 'op' && (peek().value === '+' || peek().value === '-')) {
       const op = next().value;
       const right = parseMulDiv();
-      if (op === '+') left = (left + right) | 0;
-      else left = (left - right) | 0;
+      if (op === '+') left = checkedInt(left + right);
+      else left = checkedInt(left - right);
     }
     return left | 0;
   };
@@ -272,11 +277,11 @@ export function evaluateBaseNExpression(rawExpr: string, activeBase: BaseType): 
       const op = next().value;
       const right = parseUnary();
       if (op === '*') {
-        left = Math.imul(left, right);
+        left = checkedInt(left * right);
       } else {
         if (right === 0) throw new Error('Math ERROR: division by zero');
         // fx-991EX p.23: fractional part is cut off (truncated toward zero)
-        left = Math.trunc(left / right) | 0;
+        left = checkedInt(Math.trunc(left / right));
       }
     }
     return left | 0;
@@ -296,7 +301,7 @@ export function evaluateBaseNExpression(rawExpr: string, activeBase: BaseType): 
         return INT32_MIN;
       }
       const val = parseUnary();
-      return (~val + 1) | 0;
+      return checkedInt(-val);
     }
     if (t.type === 'func' && (t.value === 'not' || t.value === 'neg')) {
       next();

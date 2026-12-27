@@ -789,19 +789,20 @@ export const DistributionPanel: React.FC = () => {
       if (!p1.trim() || !p2.trim() || !p3.trim() || !Number.isFinite(a) || !Number.isFinite(b) || !Number.isFinite(c) || b <= 0) {
         return { error: 'Math ERROR: σ > 0 required' };
       }
-      return { value: formatNum(normalPD(a, c, b), 6) };
+      return { value: formatNum(normalPD(a, c, b), 10) };
     }
     if (dist === 'NORM_CD') {
       if (!p1.trim() || !p2.trim() || !p3.trim() || !p4.trim() || !Number.isFinite(a) || !Number.isFinite(b) || !Number.isFinite(c) || !Number.isFinite(d) || c <= 0) {
         return { error: 'Math ERROR: σ > 0 required' };
       }
-      return { value: formatNum(normalCD(a, b, d, c), 6) };
+      if (a > b) return { error: 'Math ERROR: Lower must not exceed Upper' };
+      return { value: formatNum(normalCD(a, b, d, c), 10) };
     }
     if (dist === 'INV_NORM') {
       if (!p1.trim() || !p2.trim() || !p3.trim() || !Number.isFinite(a) || !Number.isFinite(b) || !Number.isFinite(c) || b <= 0 || a <= 0 || a >= 1) {
         return { error: 'Math ERROR: 0 < Area < 1, σ > 0' };
       }
-      return { value: formatNum(invNormalCD(a, c, b), 6) };
+      return { value: formatNum(invNormalCD(a, c, b), 10) };
     }
     if (dist === 'BINOM_PD' || dist === 'BINOM_CD') {
       if (!p2.trim() || !p3.trim() || !p1.trim() || !Number.isFinite(b) || !Number.isInteger(b) || b < 0 || !Number.isFinite(c) || c < 0 || c > 1) {
@@ -811,7 +812,7 @@ export const DistributionPanel: React.FC = () => {
         return { error: 'Range ERROR: 0 ≤ x ≤ N integer' };
       }
       const val = dist === 'BINOM_PD' ? binomialPD(a, b, c) : binomialCD(a, b, c);
-      return { value: formatNum(val, 6) };
+      return { value: formatNum(val, 10) };
     }
     // POISS_PD / POISS_CD
     if (!p1.trim() || !p2.trim() || !Number.isFinite(b) || b <= 0) {
@@ -821,7 +822,7 @@ export const DistributionPanel: React.FC = () => {
       return { error: 'Range ERROR: x ≥ 0 integer' };
     }
     const val = dist === 'POISS_PD' ? poissonPD(a, b) : poissonCD(a, b);
-    return { value: formatNum(val, 6) };
+    return { value: formatNum(val, 10) };
   }, [dist, p1, p2, p3, p4]);
 
   // Evaluate List mode P column for Binomial / Poisson (manual pp. 32–33)
@@ -829,7 +830,7 @@ export const DistributionPanel: React.FC = () => {
     if (!useList) return [];
     const nOrLambda = Number(p2);
     const pVal = Number(p3);
-    const paramsReady = p2.trim() !== '' && p3.trim() !== '';
+    const paramsReady = p2.trim() !== '' && (dist.startsWith('POISS') || p3.trim() !== '');
     return xList.map((raw) => {
       if (raw.trim() === '' || !paramsReady) return '';
       const x = Number(raw);
@@ -841,13 +842,13 @@ export const DistributionPanel: React.FC = () => {
           return 'ERROR';
         }
         const res = dist === 'BINOM_PD' ? binomialPD(x, nOrLambda, pVal) : binomialCD(x, nOrLambda, pVal);
-        return formatNum(res, 4);
+        return formatNum(res, 10);
       }
       // Poisson
       if (!Number.isFinite(nOrLambda) || nOrLambda <= 0) return 'ERROR';
       if (!Number.isFinite(x) || !Number.isInteger(x) || x < 0) return 'ERROR';
       const res = dist === 'POISS_PD' ? poissonPD(x, nOrLambda) : poissonCD(x, nOrLambda);
-      return formatNum(res, 4);
+      return formatNum(res, 10);
     });
   }, [useList, dist, xList, p2, p3]);
 

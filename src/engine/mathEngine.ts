@@ -6,10 +6,16 @@ const math = create(all, {
   precision: 14,
 });
 
+// Postfix ! is compiled directly against the math instance.
+const factorial = math.factorial;
+math.import({
+  factorial: (n: number) => Number.isInteger(n) && n >= 0 && n <= 69 ? factorial(n) : NaN,
+}, { override: true });
+
 const EPS = 1e-12;
 
 export function cleanZero(n: number): number {
-  return Math.abs(n) < EPS ? 0 : n;
+  return Math.abs(n) < 1e-99 ? 0 : n;
 }
 
 export function formatNum(n: number, maxDigits = 10): string {
@@ -18,7 +24,7 @@ export function formatNum(n: number, maxDigits = 10): string {
   if (Number.isInteger(c) && Math.abs(c) < 1e12) return String(c);
   const abs = Math.abs(c);
   if (abs !== 0 && (abs >= 1e10 || abs < 1e-6)) {
-    return c.toExponential(6).replace(/\.?0+e/, 'e');
+    return c.toExponential(maxDigits - 1).replace(/\.?0+e/, 'e');
   }
   const s = Number(c.toPrecision(maxDigits)).toString();
   return s;
@@ -246,6 +252,18 @@ function replacePhasorOperator(expr: string): string {
   return result;
 }
 
+class CoordinatePair {
+  polar: boolean;
+  x: number;
+  y: number;
+
+  constructor(polar: boolean, x: number, y: number) {
+    this.polar = polar;
+    this.x = x;
+    this.y = y;
+  }
+}
+
 function buildScope(
   angleUnit: AngleUnit,
   extraScope: VariableScope,
@@ -254,14 +272,27 @@ function buildScope(
   const toRad = (x: number) => (angleUnit === 'DEG' ? (x * Math.PI) / 180 : x);
   const fromRad = (x: number) => (angleUnit === 'DEG' ? (x * 180) / Math.PI : x);
 
+  // Reduce exact quarter turns before evaluating to avoid sin(π) noise
+  // and the large finite approximation that JS returns for tan(π/2).
+  const trig = (x: number, fn: 'sin' | 'cos' | 'tan') => {
+    if (Math.abs(x) >= (angleUnit === 'DEG' ? 9e9 : 157079632.7)) return NaN;
+    const turns = x / (angleUnit === 'DEG' ? 90 : Math.PI / 2);
+    if (Number.isInteger(turns)) {
+      const i = ((turns % 4) + 4) % 4;
+      if (fn === 'tan') return i % 2 ? NaN : 0;
+      return [0, 1, 0, -1][(i + (fn === 'cos' ? 1 : 0)) % 4];
+    }
+    return Math[fn](toRad(x));
+  };
+
   const scope: Record<string, unknown> = {
     ...extraScope,
     sin: (x: number | Complex) =>
-      typeof x === 'number' ? Math.sin(toRad(x)) : math.sin(angleUnit === 'DEG' ? (math.multiply(x, Math.PI / 180) as Complex) : x),
+      typeof x === 'number' ? trig(x, 'sin') : math.sin(angleUnit === 'DEG' ? (math.multiply(x, Math.PI / 180) as Complex) : x),
     cos: (x: number | Complex) =>
-      typeof x === 'number' ? Math.cos(toRad(x)) : math.cos(angleUnit === 'DEG' ? (math.multiply(x, Math.PI / 180) as Complex) : x),
+      typeof x === 'number' ? trig(x, 'cos') : math.cos(angleUnit === 'DEG' ? (math.multiply(x, Math.PI / 180) as Complex) : x),
     tan: (x: number | Complex) =>
-      typeof x === 'number' ? Math.tan(toRad(x)) : math.tan(angleUnit === 'DEG' ? (math.multiply(x, Math.PI / 180) as Complex) : x),
+      typeof x === 'number' ? trig(x, 'tan') : math.tan(angleUnit === 'DEG' ? (math.multiply(x, Math.PI / 180) as Complex) : x),
     asin: (x: number | Complex) => {
       if (typeof x === 'number' && Math.abs(x) <= 1) return fromRad(Math.asin(x));
       const res = math.asin(x as number);
@@ -278,8 +309,18 @@ function buildScope(
       return angleUnit === 'DEG' ? math.multiply(res, 180 / Math.PI) : res;
     },
     ln: (x: number | Complex) => math.log(x as number),
-    log: (x: number | Complex, base?: number) => (base !== undefined ? math.log(x as number, base) : math.log10(x as number)),
-    phasor: (r: number, theta: number) => math.complex({ r: Number(r), phi: toRad(Number(theta)) }),
+    // Casio LineI uses log(base, value), the reverse of mathjs.
+    log: (first: number, value?: number) => value === undefined ? math.log10(first)
+      : first > 0 && first !== 1 ? math.log(value, first) : NaN,
+    Pol: (x: number, y: number) => {
+      if (![x, y].every(Number.isFinite) || (x === 0 && y === 0)) return NaN;
+      return new CoordinatePair(true, Math.hypot(x, y), fromRad(Math.atan2(y || 0, x)));
+    },
+    Rec: (r: number, theta: number) => {
+      if (r < 0 || ![r, theta].every(Number.isFinite)) return NaN;
+      return new CoordinatePair(false, r * trig(theta, 'cos'), r * trig(theta, 'sin'));
+    },
+    phasor: (r: number, theta: number) => math.complex(r * trig(theta, 'cos'), r * trig(theta, 'sin')),
     arg: (z: number | Complex) => fromRad(Number(math.arg(z as Complex))),
     Arg: (z: number | Complex) => fromRad(Number(math.arg(z as Complex))),
     conj: (z: number | Complex) => math.conj(z as Complex),
@@ -402,7 +443,7 @@ function preprocessCalculus(
       const compiled = math.compile(prep(fnExpr));
       const h = 1e-6;
       const f = (t: number) => Number(compiled.evaluate({ ...scope, [varName]: t }));
-      const val = (-f(x0 + 2 * h) + 8 * f(x0 + h) - 8 * f(x0 - h) + f(x0 - 2 * h)) / (12 * h);
+      const val = (8 * (f(x0 + h) - f(x0 - h)) - (f(x0 + 2 * h) - f(x0 - 2 * h))) / (12 * h);
       out = out.slice(0, idx) + `(${val})` + out.slice(end);
       idx = out.indexOf(pat);
     }
@@ -438,12 +479,16 @@ function preprocessCalculus(
           bStr = args[3];
         }
         const scope = buildScope(angleUnit, extraScope, formulas);
-        const a = Math.round(Number(math.evaluate(prep(aStr), scope)));
-        const b = Math.round(Number(math.evaluate(prep(bStr), scope)));
+        const a = Number(math.evaluate(prep(aStr), scope));
+        const b = Number(math.evaluate(prep(bStr), scope));
+        if (!Number.isInteger(a) || !Number.isInteger(b) || a <= -1e10 || b >= 1e10 || a > b) {
+          throw new RangeError('Invalid summation bounds');
+        }
+        // Bound synchronous work during live preview. Never return a partial sum.
+        if (b - a >= 100000) throw new RangeError('Summation exceeds 100000 terms');
         const compiled = math.compile(prep(fnExpr));
         let sum = 0;
-        const limit = Math.min(b, a + 10000);
-        for (let k = a; k <= limit; k++) {
+        for (let k = a; k <= b; k++) {
           sum += Number(compiled.evaluate({ ...scope, [varName]: k }));
         }
         out = out.slice(0, idx) + `(${sum})` + out.slice(end);
@@ -462,7 +507,7 @@ const CALC_RESERVED_WORDS = new Set([
   'sin', 'cos', 'tan', 'asin', 'acos', 'atan', 'sinh', 'cosh', 'tanh', 'asinh', 'acosh', 'atanh',
   'log', 'ln', 'sqrt', 'cbrt', 'abs', 'Abs', 'arg', 'Arg', 'conj', 'Conjg', 're', 'ReP', 'im', 'ImP',
   'nCr', 'nPr', 'gcd', 'lcm', 'mod', 'round', 'factorial', 'integral', 'deriv', 'sum', 'Ans', 'pi',
-  'to', 'phasor',
+  'to', 'phasor', 'Pol', 'Rec',
 ]);
 
 /**
@@ -975,6 +1020,18 @@ export function evaluateExpression(
       };
     }
 
+    if (val instanceof CoordinatePair) {
+      const { polar, x, y } = val;
+      if (!(Math.abs(x) < 1e100 && Math.abs(y) < 1e100)) return mathError();
+      const first = (polar ? 'r=' : 'x=') + formatNum(x);
+      const second = (polar ? 'θ=' : 'y=') + formatNum(y);
+      return {
+        rawValue: x, coordinates: { x, y }, isComplex: false, isUnit: false, isError: false,
+        primaryText: first + ', ' + second,
+        primaryLatex: first + ',\\quad ' + second.replace('θ', '\\theta'),
+      };
+    }
+
     // Check Unit
     if (math.isUnit(val)) {
       return formatUnitResult(val as Unit);
@@ -983,7 +1040,7 @@ export function evaluateExpression(
     // Check Complex
     if (math.isComplex(val)) {
       const c = val as Complex;
-      if (!Number.isFinite(c.re) || !Number.isFinite(c.im)) return mathError();
+      if (!(Math.abs(c.re) < 1e100 && Math.abs(c.im) < 1e100)) return mathError();
       const hasIm = Math.abs(c.im) >= EPS;
       if (hasIm || mode === 'COMPLEX' || forcedFormat) {
         const dual = formatComplexDual(c, angleUnit);
@@ -1026,7 +1083,7 @@ export function evaluateExpression(
 
     // Check Real Number
     if (typeof val === 'number') {
-      if (!Number.isFinite(val)) return mathError();
+      if (!Number.isFinite(val) || Math.abs(val) >= 1e100) return mathError();
       const num = cleanZero(val);
       if (forcedFormat) {
         const dual = formatComplexDual(math.complex(num, 0), angleUnit);
@@ -1076,6 +1133,7 @@ export function evaluateExpression(
       primaryLatex: `\\text{${str}}`,
     };
   } catch (err) {
+    if (err instanceof RangeError) return mathError();
     const msg = err instanceof Error ? err.message : 'Syntax ERROR';
     return {
       rawValue: null,

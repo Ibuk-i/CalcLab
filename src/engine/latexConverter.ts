@@ -52,6 +52,8 @@ const FUNC_PREFIXES: { text: string; latex: string }[] = [
   { text: 'asin(', latex: '\\asin(' },
   { text: 'acos(', latex: '\\acos(' },
   { text: 'atan(', latex: '\\atan(' },
+  { text: 'Pol(', latex: '\\operatorname{Pol}(' },
+  { text: 'Rec(', latex: '\\operatorname{Rec}(' },
   { text: 'log(', latex: '\\log(' },
   { text: 'ln(', latex: '\\ln(' },
   { text: 'abs(', latex: '\\text{Abs}(' },

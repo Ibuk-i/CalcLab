@@ -30,6 +30,7 @@ export type BaseType = 'DEC' | 'HEX' | 'BIN' | 'OCT';
 
 export interface ResultDisplay {
   rawValue: unknown;
+  coordinates?: { x: number; y: number };
   isComplex: boolean;
   isUnit: boolean;
   isError: boolean;

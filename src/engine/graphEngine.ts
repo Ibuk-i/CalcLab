@@ -172,11 +172,13 @@ function bisect(f: (x: number) => number | null, a: number, b: number): number |
   if (fLo === null || fHi === null || fLo * fHi > 0) return null;
   if (fLo === 0) return lo;
   if (fHi === 0) return hi;
-  for (let i = 0; i < 28; i++) {
+  const scale = Math.max(Math.abs(fLo), Math.abs(fHi));
+  for (let i = 0; i < 52; i++) {
     const mid = (lo + hi) / 2;
     const fMid = f(mid);
     if (fMid === null) return null;
-    if (Math.abs(fMid) < 1e-12 || hi - lo < 1e-10) return mid;
+    if (Math.abs(fMid) <= scale * 1e-12) return mid;
+    if (mid === lo || mid === hi) break;
     if (fLo * fMid <= 0) {
       hi = mid;
       fHi = fMid;
@@ -185,7 +187,9 @@ function bisect(f: (x: number) => number | null, a: number, b: number): number |
       fLo = fMid;
     }
   }
-  return (lo + hi) / 2;
+  // A sign change at a pole or jump need not contain a zero.
+  if (Math.min(Math.abs(fLo), Math.abs(fHi)) > scale * 1e-7) return null;
+  return Math.abs(fLo) < Math.abs(fHi) ? lo : hi;
 }
 
 function inView(x: number, y: number, view: GraphView): boolean {
@@ -240,6 +244,7 @@ export function detectGraphFeatures(
       if (yPrev === null || yCurr === null) continue;
       let xr: number | null = null;
       if (yPrev === 0) xr = xs[i - 1];
+      else if (yCurr === 0) xr = xs[i];
       else if (yPrev * yCurr < 0) xr = bisect(curve.evaluate, xs[i - 1], xs[i]);
       if (xr !== null && !dedupeX(roots.filter((p) => p.curve === s.key), xr)) {
         roots.push({
@@ -266,6 +271,12 @@ export function detectGraphFeatures(
       const xv = Math.min(view.xMax, Math.max(view.xMin, xs[i] + Math.max(-1, Math.min(1, offset)) * dx));
       const yv = curve.evaluate(xv) ?? yCurr;
       if (!inView(xv, yv, view)) continue;
+      // A tangent root may have no sign change between samples.
+      if (Math.abs(yv) <= 1e-10 * Math.max(Math.abs(yPrev), Math.abs(yNext)) &&
+          !dedupeX(roots.filter(p => p.curve === s.key), xv)) {
+        roots.push({ x: xv, y: 0, kind: 'ROOT', curve: s.key,
+          label: s.key + ': Root (' + formatNum(xv, 5) + ', 0)' });
+      }
       const list = extrema.filter((p) => p.curve === s.key);
       if (dedupeX(list, xv)) continue;
       extrema.push({
@@ -297,6 +308,7 @@ export function detectGraphFeatures(
         if (Math.abs(dPrev) < 1e-8 && Math.abs(dCurr) < 1e-8) continue;
         let xi: number | null = null;
         if (dPrev === 0) xi = sa.xs[i - 1];
+        else if (dCurr === 0) xi = sa.xs[i];
         else if (dPrev * dCurr < 0) xi = bisect(diff, sa.xs[i - 1], sa.xs[i]);
         if (xi === null) continue;
         const yi = ca.evaluate(xi);

@@ -1,3 +1,4 @@
+import { solveRatio } from '../engine/panelMath';
 import React, { useMemo, useState } from 'react';
 import { formatNum } from '../engine/mathEngine';
 import { solveLinearSystem, solvePolynomial } from '../engine/solvers';
@@ -34,8 +35,10 @@ export const EquationPanel: React.FC<{ angleUnit: AngleUnit }> = ({ angleUnit })
   const handleSolveSimul = () => {
     setError(null);
     try {
-      const A = simulGrid.map((row) => row.slice(0, unknowns).map((v) => Number(v) || 0));
-      const b = simulGrid.map((row) => Number(row[unknowns]) || 0);
+      const A = simulGrid.map((row) => row.slice(0, unknowns).map((v) => Number(v.replaceAll('−', '-'))));
+      const b = simulGrid.map((row) => Number(row[unknowns].replaceAll('−', '-')));
+      setSimulRes(null);
+      if (![...A.flat(), ...b].every(Number.isFinite)) return setError('Syntax ERROR');
       setSimulRes(solveLinearSystem(A, b));
     } catch {
       setError('No unique solution (singular matrix)');
@@ -45,7 +48,10 @@ export const EquationPanel: React.FC<{ angleUnit: AngleUnit }> = ({ angleUnit })
   const handleSolvePoly = () => {
     setError(null);
     try {
-      const coeffs = polyCoeffs.slice(0, polyDeg + 1).map((v) => Number(v) || 0);
+      const coeffs = polyCoeffs.slice(0, polyDeg + 1).map((v) => Number(v.replaceAll('−', '-')));
+      setPolyRes(null);
+      if (!coeffs.every(Number.isFinite)) return setError('Syntax ERROR');
+      if (coeffs[0] === 0) return setError('Math ERROR');
       setPolyRes(solvePolynomial(coeffs, angleUnit));
     } catch {
       setError('Polynomial solve error');
@@ -60,7 +66,7 @@ export const EquationPanel: React.FC<{ angleUnit: AngleUnit }> = ({ angleUnit })
         <div className="flex gap-1">
           <button
             type="button"
-            onClick={() => setTab('SIMUL')}
+            onClick={() => { setTab('SIMUL'); setError(null); }}
             className={`px-2 py-0.5 rounded cursor-pointer ${
               tab === 'SIMUL' ? 'bg-lab-action-hover/25 text-lab-soft border border-lab-ink/50' : 'bg-lab-deep/60 text-lab-ink'
             }`}
@@ -69,7 +75,7 @@ export const EquationPanel: React.FC<{ angleUnit: AngleUnit }> = ({ angleUnit })
           </button>
           <button
             type="button"
-            onClick={() => setTab('POLY')}
+            onClick={() => { setTab('POLY'); setError(null); }}
             className={`px-2 py-0.5 rounded cursor-pointer ${
               tab === 'POLY' ? 'bg-lab-action-hover/25 text-lab-soft border border-lab-ink/50' : 'bg-lab-deep/60 text-lab-ink'
             }`}
@@ -125,11 +131,13 @@ export const EquationPanel: React.FC<{ angleUnit: AngleUnit }> = ({ angleUnit })
                     <input
                       type="text"
                       value={cell}
-                      onChange={(e) =>
+                      onChange={(e) => {
+                        setSimulRes(null);
+                        setError(null);
                         setSimulGrid((prev) =>
                           prev.map((rw, ri) => (ri === r ? rw.map((cl, ci) => (ci === c ? e.target.value : cl)) : rw))
-                        )
-                      }
+                        );
+                      }}
                       placeholder="0"
                       className="flex-1 min-w-0 px-1 py-1 text-center rounded bg-lab-deep border border-lab-border/60 text-lab-light outline-none placeholder:text-lab-muted"
                     />
@@ -167,9 +175,11 @@ export const EquationPanel: React.FC<{ angleUnit: AngleUnit }> = ({ angleUnit })
                   <input
                     type="text"
                     value={polyCoeffs[idx] ?? '0'}
-                    onChange={(e) =>
-                      setPolyCoeffs((prev) => prev.map((v, i) => (i === idx ? e.target.value : v)))
-                    }
+                    onChange={(e) => {
+                      setPolyRes(null);
+                      setError(null);
+                      setPolyCoeffs((prev) => prev.map((v, i) => (i === idx ? e.target.value : v)));
+                    }}
                     className="w-full px-1 py-1 text-center rounded bg-lab-deep border border-lab-border/60 text-lab-light outline-none"
                   />
                   {power > 0 && (
@@ -220,7 +230,8 @@ export const InequalityPanel: React.FC = () => {
   const solution = useMemo(() => {
     const active = coeffs.slice(0, deg + 1);
     if (active.every((v) => !v.trim())) return null;
-    const c = active.map((v) => Number(v) || 0);
+    const c = active.map((v) => Number(v.replaceAll('−', '-')));
+    if (!c.every(Number.isFinite)) return { roots: [], kind: 'ERROR', algebraic: 'Syntax ERROR', interval: '—' };
     return solvePolyInequalityDetailed(c, op);
   }, [coeffs, deg, op]);
 
@@ -328,23 +339,7 @@ export const RatioPanel: React.FC = () => {
   const [other, setOther] = useState('');
 
   const res = useMemo(() => {
-    if (!a.trim() || !b.trim() || !other.trim()) return null;
-    const A = Number(a);
-    const B = Number(b);
-    const O = Number(other);
-    if (!Number.isFinite(A) || !Number.isFinite(B) || !Number.isFinite(O)) {
-      return { error: 'Syntax ERROR' };
-    }
-    // Casio fx-991EX p. 30: Math ERROR occurs if ANY coefficient is 0
-    if (A === 0 || B === 0 || O === 0) {
-      return { error: 'Math ERROR (coefficient cannot be 0)' };
-    }
-    if (form === 'X_LEFT') {
-      // A : B = X : D => X = (A * D) / B
-      return { value: formatNum((A * O) / B, 9) };
-    }
-    // A : B = C : X => X = (B * C) / A
-    return { value: formatNum((B * O) / A, 9) };
+    return solveRatio(form, a, b, other);
   }, [form, a, b, other]);
 
   const resetToOne = () => {
