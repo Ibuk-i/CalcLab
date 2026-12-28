@@ -78,17 +78,61 @@ public class ReleaseTest extends Instrumentation {
         Thread.sleep(240);
     }
 
+    void choose(String part) throws Exception {
+        String element = "Array.from(document.querySelectorAll('button')).find(b=>b.innerText.includes('"+part+"'))";
+        waitFor(element,part,4);
+        js(element+".click()");
+        Thread.sleep(350);
+    }
+
+    void enterField() throws Exception {
+        js("document.activeElement.dispatchEvent(new KeyboardEvent('keydown',{key:'Enter',bubbles:true}))");
+        Thread.sleep(350);
+    }
+
     void example(String mode) throws Exception {
         switch(mode) {
             case "Complex":
                 press("Escape"); type("3+4i"); press("Enter"); tap("Phasor"); contains("53.13"); break;
+            case "Base-N":
+                choose("HEX"); fill("b1010010"); enterField(); contains("00000052"); break;
+            case "Matrix":
+                choose("MatA"); tap("2"); tap("2"); fill("1","2","3","4");
+                tap("Define"); choose("MatB"); tap("2"); tap("1"); fill("5","6");
+                tap("Calc"); fill("MatA × MatB"); enterField(); contains("1739"); break;
+            case "Complex Matrix":
+                tap("Phasor"); fill("1","0","0","2","3+i","8"); tap("Solve Ax=b");
+                contains("x₁3+i"); contains("x₂4"); tap("Phasor Plot"); break;
+            case "Vector":
+                choose("VctA"); choose("3 Dimensions"); fill("1","0","0");
+                tap("Define"); choose("VctB"); choose("3 Dimensions"); fill("0","1","0");
+                tap("Calc"); fill("VctA · VctB"); enterField(); contains("VctA·VctB=0");
+                fill("VctA × VctB"); enterField(); contains("x0y0z1"); break;
             case "Equation":
                 fill("2","3","13","3","-2","0"); tap("Solve System"); contains("x=2"); contains("y=3");
                 tap("Polynomial"); fill("2","-7","3"); tap("Solve Roots"); contains("0.5"); break;
+            case "Formulas":
+                tap("New"); fill("","vdiv","vin,r1,r2","vin*r2/(r1+r2)"); tap("Save");
+                contains("vdiv(vin,r1,r2)");
+                js("document.querySelector('[title^=\"Insert vdiv\"]').click()");
+                Thread.sleep(450); type("12,1000,1000)"); press("Enter"); contains("≈6"); break;
             case "Statistics":
                 fill("2","1","4","1","6","1"); tap("Summary"); contains("sx=2"); break;
             case "Distribution":
                 tap("Binom PD"); fill("2","3","0.5"); contains("0.375"); break;
+            case "Spreadsheet":
+                String[] cells = {"2","4","6","=Sum(A1:A3)"};
+                for(int i=0;i<4;i++) {
+                    js("document.querySelectorAll('tbody tr')["+(i%3)+"].cells["+(i==3?2:1)+"].click()");
+                    Thread.sleep(200);
+                    fill(cells[i]); enterField();
+                }
+                waitFor("document.querySelector('tbody tr').cells[2].innerText.trim()==='12'","Spreadsheet sum",4);
+                break;
+            case "Table":
+                fill("x^2","","-1","1","1"); tap("Gen");
+                waitFor("Array.from(document.querySelectorAll('tbody tr'),r=>r.cells[2]?.innerText.trim()).join(',')==='1,0,1'","Table samples",4);
+                break;
             case "Inequality":
                 tap("< 0"); fill("1","0","-4"); contains("-2<x<2"); break;
             case "Ratio":

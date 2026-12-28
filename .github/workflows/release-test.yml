@@ -104,7 +104,7 @@ jobs:
       - name: Check camera and gallery independently
         if: always() && hashFiles('stage.log') != ''
         run: |
-          for test in camera gallery; do
+          for test in gallery camera; do
             adb shell am instrument -w -e test "$test" com.arko.calclab.check/.ReleaseTest > "$test.log" &
             pid=$!
             python scripts/release-test/picker.py "$test" || true
