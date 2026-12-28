@@ -246,8 +246,10 @@ public class ReleaseTest extends Instrumentation {
     void sendPhoto() throws Exception {
         tap("Send to Gemini");
         waitFor("document.body.innerText.replace(/\\s/g,'').includes('12+30')","Transcription 12 + 30",40);
+        report("Gemini transcribed 12 + 30");
         if ("true".equals(js("document.body.innerText.includes('Open Calculate')"))) tap("Open Calculate");
         press("Enter"); contains("≈42");
+        report("Local result 42");
     }
 
     void photo(String which) throws Exception {
@@ -324,10 +326,15 @@ public class ReleaseTest extends Instrumentation {
                 try { report("Screen: "+js("document.body.innerText.slice(0,420)")); } catch(Exception ignored) {}
             } else {
                 try {
-                    for (String reason : new String[]{"Google rejected","usage limit","unavailable","could not use","Could not reach","too long","No matching","unexpected reply","No readable","try again"}) {
+                    for (String reason : new String[]{"Google rejected","usage limit","unavailable","could not use","Could not reach","too long","No matching","unexpected reply","No readable","try again","Retry photo","Review the expression","Open Calculate","Camera permission","Camera unavailable"}) {
                         if ("true".equals(js("document.body.innerText.includes('"+reason+"')"))) report("Status: "+reason);
                     }
                 } catch(Exception ignored) {}
+            }
+            if (live()) {
+                for (StackTraceElement frame : t.getStackTrace()) {
+                    if (frame.getClassName().equals(ReleaseTest.class.getName())) report("Test line "+frame.getLineNumber());
+                }
             }
             out.putString("stream","FAILED "+(live() && !(t instanceof AssertionError) ? t.getClass().getSimpleName() : t.toString()));
             finish(Activity.RESULT_CANCELED,out);

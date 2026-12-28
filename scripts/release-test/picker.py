@@ -15,6 +15,12 @@ for attempt in range(12):
     except (ET.ParseError, sp.SubprocessError):
         continue
     targets = []
+    wait = next((n for n in root.iter("node") if n.get("resource-id") == "android:id/aerr_wait"), None)
+    if wait is not None:
+        x,y,r,b = map(int,re.findall(r"\d+",wait.get("bounds")))
+        adb("input","tap",str((x+r)//2),str((y+b)//2))
+        print("Waited for emulator responsiveness")
+        continue
     for node in root.iter("node"):
         attrs = node.attrib
         rid = attrs.get("resource-id","")

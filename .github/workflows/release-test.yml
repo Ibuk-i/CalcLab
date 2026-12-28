@@ -131,7 +131,7 @@ jobs:
           for test in gallery camera; do
             adb shell am instrument -w -e live "$LIVE" -e test "$test" com.arko.calclab.check/.ReleaseTest > "$test.log" &
             pid=$!
-            python scripts/release-test/picker.py "$test" || true
+            python -u scripts/release-test/picker.py "$test" || true
             wait "$pid" || true
             cat "$test.log"
           done
