@@ -244,6 +244,24 @@ public class ReleaseTest extends Instrumentation {
         js("document.querySelector('[aria-label=\"Close explanation\"]').click()");
     }
 
+    int photoId() { return Integer.parseInt(args.getString("photo","0")); }
+
+    void inspectScan() throws Exception {
+        String review = "document.querySelector('[aria-label=\"Review scan\"]')";
+        waitFor(review+" || document.querySelector('[role=status]')?.innerText.includes('Review the expression') || document.body.innerText.includes('Retry photo')","Scan result",65);
+        report("Reading: "+js("window.qaMath"));
+        report("Review: "+js(review+"?.innerText || 'Calculate'"));
+        if ("true".equals(js("document.body.innerText.includes('Retry photo')"))) throw new AssertionError("Scan rejected");
+        String title = js(review+"?.querySelector('strong')?.innerText || 'Calculate'").replace("\"","");
+        if (title.equals("Indefinite integral") || title.equals("Derivative")) return;
+        js(review+"?.querySelector('button')?.click()");
+        Thread.sleep(900);
+        if (title.equals("Equation")) choose("Solve ");
+        else if (!title.equals("Graph")) press("Enter");
+        Thread.sleep(800);
+        report("Display: "+js("[document.body.innerText.slice(0,1150),Array.from(document.querySelectorAll('input:not([type=password]):not([type=file])')).slice(0,12).map(e=>e.value.slice(0,90))]"));
+    }
+
     void sendPhoto() throws Exception {
         // Record frame dimensions and contrast only for the generated fixture.
         report("Image metrics: "+js("(()=>{const i=document.querySelector('img[alt*=\"math\" i]');"+
@@ -251,6 +269,7 @@ public class ReleaseTest extends Instrumentation {
             "g.drawImage(i,0,0,96,96);const a=g.getImageData(0,0,96,96).data.filter((v,n)=>n%4===0);"+
             "return [i.naturalWidth,i.naturalHeight,Math.min(...a),Math.max(...a),a.filter(v=>v<100).length]})()"));
         tap("Send to Gemini");
+        if (photoId() > 0) { inspectScan(); return; }
         waitFor("document.body.innerText.replace(/\\s/g,'').includes('12+30')","Transcription 12 + 30",40);
         report("Gemini transcribed 12 + 30");
         if ("true".equals(js("document.body.innerText.includes('Open Calculate')"))) tap("Open Calculate");
@@ -296,7 +315,7 @@ public class ReleaseTest extends Instrumentation {
         if (which.equals("gallery")) {
             waitFor("document.querySelector('img[alt=\"Math photo preview\"]')?.naturalWidth","Gallery preview",95);
             tap("Rotate left");
-            tap("Rotate right");
+            if (photoId() <= 8) tap("Rotate right");
             if (live()) sendPhoto(); else tap("Discard");
             report("Gallery preview and rotation passed");
         }
@@ -313,12 +332,13 @@ public class ReleaseTest extends Instrumentation {
             waitFor("document.querySelector('#root .cl-app-shell button')","Release failed to render",25);
             SharedPreferences prefs=context.getSharedPreferences("calculator-v1",0);
             String test=args.getString("test");
-            // Only inspect the generated arithmetic fixtures. Never inspect headers,
+            // Only inspect the math fixtures. Never inspect headers,
             // keys, explanations or any data from the device outside this test.
             if (live() && (test.equals("fix") || test.equals("gallery") || test.equals("camera"))) {
                 js("(()=>{const send=window.fetch.bind(window);window.fetch=async(...args)=>{"+
                    "const r=await send(...args);window.qaStatus=r.status;"+
                    "if(r.ok)r.clone().json().then(j=>{const out=JSON.parse(j.candidates[0].content.parts.filter(p=>!p.thought).map(p=>p.text).join(''));"+
+                   "if(out.kind)window.qaMath=[out.kind,out.parts,out.unit];"+
                    "const s=out.fixedExpression??out.parts?.[0];window.qaNumber=typeof s==='string'&&s.length<32?s.replace(/[^0-9+(). \\-=]/g,'?'):'other';}).catch(()=>{});"+
                    "return r;};})()");
             }

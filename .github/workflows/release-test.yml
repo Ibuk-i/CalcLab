@@ -3,9 +3,13 @@ on:
   workflow_dispatch:
     inputs:
       live:
-        description: Use the Gemini test key for live requests with generated math only
+        description: Use the Gemini test key for live requests
         type: boolean
         default: false
+      photos:
+        description: Optional JSON list of temporary private photo IDs for live review
+        type: string
+        default: '[]'
       focused:
         description: Only recheck live camera, gallery and Auto-Fix
         type: boolean
@@ -23,6 +27,11 @@ permissions:
 jobs:
   emulator:
     if: github.ref == 'refs/heads/main'
+    strategy:
+      fail-fast: false
+      max-parallel: 5
+      matrix:
+        photo: ${{ fromJSON(inputs.live && inputs.photos != '[]' && inputs.photos || '[0]') }}
     runs-on: ubuntu-latest
     timeout-minutes: 25
     steps:
@@ -70,7 +79,19 @@ jobs:
           printf '%s' "$APK_KEY" | base64 -d > "$key"
           unset APK_KEY
           apksigner sign --key "$key" --cert scripts/android-release-cert.pem --out test.apk aligned.apk
+      - name: Prepare private photo
+        if: matrix.photo != 0
+        env:
+          FIRST: ${{ secrets[format('CALCLAB_FIXTURE_{0}_0', matrix.photo)] }}
+          SECOND: ${{ secrets[format('CALCLAB_FIXTURE_{0}_1', matrix.photo)] }}
+          THIRD: ${{ secrets[format('CALCLAB_FIXTURE_{0}_2', matrix.photo)] }}
+        run: |
+          umask 077
+          test -n "$FIRST"
+          printf '%s' "$FIRST$SECOND$THIRD" | base64 -d > calclab-math.png
       - name: Boot Android 15
+        env:
+          PHOTO: ${{ matrix.photo }}
         run: |
           sudo chmod 666 /dev/kvm
           export PATH="$ANDROID_HOME/cmdline-tools/latest/bin:$ANDROID_HOME/platform-tools:$ANDROID_HOME/emulator:$PATH"
@@ -83,7 +104,7 @@ jobs:
             export ANDROID_AVD_HOME="$(dirname "$(find "$HOME" -name phone.ini -print -quit)")"
           fi
           emulator -list-avds | grep -x phone
-          java -Djava.awt.headless=true scripts/release-test/MathImage.java
+          java -Djava.awt.headless=true scripts/release-test/MathImage.java "$PHOTO"
           emulator -avd phone -camera-back "imagefile:$PWD/camera-sensor.png" -no-window -no-boot-anim -no-audio -no-snapshot -gpu swiftshader_indirect > /tmp/emulator.log 2>&1 &
           timeout 150 adb wait-for-device || { tail /tmp/emulator.log; exit 1; }
           for i in {1..120}; do
@@ -135,18 +156,22 @@ jobs:
         if: always() && (hashFiles('stage.log') != '' || hashFiles('connected') != '')
         env:
           LIVE: ${{ inputs.live }}
+          PHOTO: ${{ matrix.photo }}
         run: |
+          [[ "$PHOTO" =~ ^[0-9]+$ ]]
           for test in gallery camera; do
-            adb shell am instrument -w -e live "$LIVE" -e test "$test" com.arko.calclab.check/.ReleaseTest > "$test.log" &
+            adb shell am instrument -w -e photo "$PHOTO" -e live "$LIVE" -e test "$test" com.arko.calclab.check/.ReleaseTest > "$test.log" &
             pid=$!
             python -u scripts/release-test/picker.py "$test" || true
             wait "$pid" || true
-            cat "$test.log"
+            if [ "$PHOTO" = 0 ]; then cat "$test.log"; else
+              node scripts/release-test/private-report.mjs "$PHOTO" "$test"
+            fi
           done
           grep -q 'PASS camera' camera.log
           grep -q 'PASS gallery' gallery.log
       - name: Check live Gemini features independently
-        if: always() && inputs.live && hashFiles('connected') != ''
+        if: always() && inputs.live && matrix.photo == 0 && hashFiles('connected') != ''
         env:
           FOCUSED: ${{ inputs.focused }}
         run: |

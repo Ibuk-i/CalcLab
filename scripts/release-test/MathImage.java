@@ -9,6 +9,20 @@ class MathImage {
         Graphics2D canvas = image.createGraphics();
         canvas.setColor(Color.WHITE);
         canvas.fillRect(0, 0, image.getWidth(), image.getHeight());
+        if (args.length > 0 && Integer.parseInt(args[0]) > 0) {
+            BufferedImage original = ImageIO.read(new File("calclab-math.png"));
+            canvas.translate(640, 480);
+            canvas.rotate(Integer.parseInt(args[0]) > 8 ? -Math.PI : -Math.PI / 2);
+            boolean sideways = Integer.parseInt(args[0]) > 8;
+            double scale = Math.min((sideways ? 1120. : 840.) / original.getWidth(),
+                                    (sideways ? 840. : 1120.) / original.getHeight());
+            canvas.scale(scale, scale);
+            canvas.setRenderingHint(RenderingHints.KEY_INTERPOLATION, RenderingHints.VALUE_INTERPOLATION_BICUBIC);
+            canvas.drawImage(original, -original.getWidth()/2, -original.getHeight()/2, null);
+            canvas.dispose();
+            ImageIO.write(image, "png", new File("camera-sensor.png"));
+            return;
+        }
         canvas.setColor(Color.BLACK);
         canvas.setFont(new Font(Font.SANS_SERIF, Font.BOLD, 108));
         canvas.drawString("12 + 30", (1280 - canvas.getFontMetrics().stringWidth("12 + 30")) / 2, 515);
