@@ -14,7 +14,7 @@ public class CheckContent {
         byte[] archive = Files.readAllBytes(dist.resolve(bundle.hash + ".zip"));
         bundle.extract(archive, temp.resolve("valid").toFile());
         try (var paths = Files.walk(dist)) {
-            for (Path source : paths.filter(Files::isRegular).toList()) {
+            for (Path source : paths.filter(Files::isRegularFile).toList()) {
                 String name = source.getFileName().toString();
                 if (name.endsWith(".zip") || name.equals("android-v1.txt") ||
                     name.equals("sw.js") || name.startsWith("workbox-") || name.equals("favicon.svg") ||

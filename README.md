@@ -2,6 +2,14 @@
 
 [Open CalcLab in your browser](https://ibuk-i.github.io/CalcLab/). Tap **Install** to add the calculator to your device. Open it online once before using it offline. Tap **Manual** for worked examples.
 
+### Android updates
+
+Install **CalcLab Live** once from a successful [Android build](https://github.com/Ibuk-i/CalcLab/actions/workflows/android.yml). It runs alongside the original debug app with separate storage. Keep the original app until you have copied any saved work you need.
+
+While online, CalcLab Live checks for signed calculator files on startup and resume, at most once every 15 minutes. A downloaded update takes effect the next time the calculator starts. The current calculation is never interrupted. Offline launches use local files. If a new version fails to start, the app retries with the previous version.
+
+Android permissions, native libraries and the updater itself still require a new APK. The content channel uses the Git history count on main as its version. Keep that history intact and retain the signing secret for existing installations.
+
 CalcLab is a web/PWA scientific calculator with a Natural Textbook-style display. It supports advanced math modes (complex numbers, matrices/vectors, statistics, graphing, units, formulas, and more) in a fast, keyboard-friendly interface.
 
 ## Features
