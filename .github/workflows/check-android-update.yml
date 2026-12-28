@@ -50,6 +50,8 @@ jobs:
             sleep 2
           done
           adb shell input keyevent 82
+          adb shell wm dismiss-keyguard
+          adb shell settings put system screen_off_timeout 600000
           adb install app-debug.apk
           app=com.arko.calclab.live
           launch() {
@@ -60,6 +62,7 @@ jobs:
           }
           if [ "$CAMERA_ONLY" = true ]; then
           adb shell cmd connectivity airplane-mode enable
+          sleep 10
           launch
           sleep 12
           else
@@ -117,11 +120,16 @@ jobs:
             await delay(500);
             const tap = text => evaluate(`[...document.querySelectorAll('button')].find(b => b.textContent.trim() === '${text}').click()`);
             await tap('Camera');
-            await delay(3500);
             const adb = (...args) => execFileSync('adb', ['shell', ...args], {encoding:'utf8'});
-            adb('uiautomator','dump','/sdcard/ui.xml');
-            const xml = adb('cat','/sdcard/ui.xml');
-            const allow = xml.match(/permission_allow_foreground_only_button[^>]*bounds="\[(\d+),(\d+)\]\[(\d+),(\d+)\]"/);
+            let allow;
+            for (let i = 0; i < 4 && !allow; i++) {
+              await delay(2000);
+              adb('uiautomator','dump','/sdcard/ui.xml');
+              const xml = adb('cat','/sdcard/ui.xml');
+              console.log(xml.slice(0,450),xml.match(/text="[^"]+"/g)?.slice(0,12));
+              allow = xml.match(/(?:permission_allow_foreground_only_button|While using the app)[^>]*bounds="\[(\d+),(\d+)\]\[(\d+),(\d+)\]"/i);
+              if (!allow) console.log(await evaluate("document.body.innerText.slice(0,320)"));
+            }
             assert.ok(allow, 'Android must present the camera permission dialog');
             const [,x1,y1,x2,y2] = allow.map(Number);
             adb('input','tap',String((x1+x2)>>1),String((y1+y2)>>1));
