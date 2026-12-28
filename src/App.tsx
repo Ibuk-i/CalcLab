@@ -3,6 +3,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Moon, Sun } from 'lucide-react';
 import { AiSettingsButton } from './components/AiSettingsModal';
 import { ManualButton } from './components/ManualButton';
+import { InstallButton } from './components/InstallButton';
 import { OpenAiSettings } from './lib/aiSettingsContext';
 import { safeScalarExpression } from './lib/calculationHints';
 import { ConstOverlay } from './components/ConstOverlay';
@@ -776,12 +777,7 @@ export function App() {
             updateFormulas(exists ? formulas.map((p) => (p.id === f.id ? f : p)) : [...formulas, f]);
           }}
           onDeleteFormula={(id) => updateFormulas(formulas.filter((p) => p.id !== id))}
-          onInsertIntoCalculate={(fnCallPrefix) => {
-            modeBridgeRef.current = {};
-            activeInput.clearActiveInput();
-            setMode('CALCULATE');
-            insertToken(fnCallPrefix);
-          }}
+          onInsertIntoCalculate={loadCalculationValue}
         />
       );
     }
@@ -859,13 +855,14 @@ export function App() {
         {/* Brand Header */}
         <div className="flex items-center justify-between gap-2 px-1 select-none">
           <div className="flex items-baseline gap-2 min-w-0">
-            <span className="text-xs font-bold tracking-[0.22em] uppercase cl-brand-name">
+            <span className="text-xs font-bold min-[350px]:tracking-[0.22em] uppercase cl-brand-name">
               CalcLab
             </span>
-            <span className="text-[10px] font-mono cl-brand-sub truncate">Scientific Calculator</span>
+            <span className="hidden min-[430px]:inline text-[10px] font-mono cl-brand-sub truncate">Scientific Calculator</span>
           </div>
-          <div className="flex items-center gap-2 shrink-0">
+          <div className="flex items-center gap-1 min-[380px]:gap-2 shrink-0">
             <ManualButton mode={mode} />
+            <InstallButton />
             <AiSettingsButton open={aiSettingsOpen} setOpen={setAiSettingsOpen} />
             <button
               type="button"

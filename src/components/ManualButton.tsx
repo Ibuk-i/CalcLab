@@ -9,7 +9,7 @@ const modes: Record<CalcMode, Guide> = {
     '1 · Calculate',
     [
       'Tap MENU, then Calculate. Enter a calculation with the keypad. Use parentheses to group terms, then tap =.',
-      'Tap Ans to reuse the last answer. S⇔D switches between exact and decimal forms when available. ENG displays powers of ten in steps of three.',
+      'Tap Ans to reuse the last answer. S⇔D cycles through available exact, mixed and decimal forms. ENG displays powers of ten in steps of three.',
       'For a positive component value, tap E24 to compare nearby standard resistor or capacitor values. Check the percentage error before choosing.',
     ],
     '(15 + 7) ÷ (3² − 5) = 5.5',
@@ -17,7 +17,7 @@ const modes: Record<CalcMode, Guide> = {
   COMPLEX: [
     '2 · Complex',
     [
-      'Enter the real and imaginary parts using i. Put each complex number in parentheses before multiplying or dividing.',
+      'Tap ALPHA then ENG to enter i. Put each complex number in parentheses before multiplying or dividing.',
       'Tap = to see rectangular and polar forms. Tap Phasor to plot the result. Tap the arrow for its magnitude and angle.',
       'For a polar input, select the angle unit first. The phasor plot labels angles in degrees.',
     ],
@@ -45,7 +45,7 @@ const modes: Record<CalcMode, Guide> = {
     '5 · Complex Matrix',
     [
       'For a circuit written as A × x = b, enter the complex coefficients in the square matrix and the right side in a single column. Keep the unknowns in the same order in each row.',
-      'Use the linear system solver. Read x in that same order. Tap Phasor Plot to compare the solutions. Explain sends the phasor values to Gemini.',
+      'Open Phasor, choose the system size and fill A and b. Tap Solve Ax=b. Read x in the same order. Tap Phasor Plot to compare the solutions. Explain sends the phasor values to Gemini.',
     ],
     'With A = [[1, 0], [0, 2]] and b = [[3 + i], [8]], the solution is x₁ = 3 + i and x₂ = 4.',
   ],
@@ -60,15 +60,15 @@ const modes: Record<CalcMode, Guide> = {
   EQUATION: [
     '7 · Equation',
     [
-      'For polynomial roots, move every term to the left so the right side is zero. Choose the degree. Enter coefficients from highest power to constant, including zeros for missing powers.',
-      'For simultaneous equations, select the number of unknowns. Enter one row per equation, ending each row with the right-hand side. Then solve.',
+      'Tap Polynomial and choose the degree. Move every term to the left so the right side is zero. Enter coefficients from highest power to constant, including zeros for missing powers. Tap Solve Roots.',
+      'Tap Simul Linear and select the number of unknowns. Enter one row per equation, ending each row with the right-hand side. Tap Solve System.',
     ],
     'For 2x² − 7x + 3 = 0 enter 2, −7, 3. The roots are 3 and 0.5. For 2x + 3y = 13 and 3x − 2y = 0 enter rows [2, 3, 13] and [3, −2, 0]. You get x = 2 and y = 3.',
   ],
   FORMULAS: [
     '8 · Formulas',
     [
-      'Create a formula with a short name, comma-separated parameters and an expression using those parameters. Save it and enter the arguments in the same order.',
+      'Tap New. Enter a short name, comma-separated parameters and an expression using those parameters. Tap Save, then Insert to start a new calculation. Enter arguments in the same order, using SHIFT then ) for each comma. Close with ) and tap =.',
       'For Smart Formula Finder, type a concept and tap Find. Review the units, enter values or paste from history, then use the result or save the formula for offline use.',
     ],
     'Name vdiv, parameters vin,r1,r2, expression vin*r2/(r1+r2). With 12 V and two equal resistors, vdiv(12,1000,1000) gives 6 V.',
@@ -76,7 +76,7 @@ const modes: Record<CalcMode, Guide> = {
   STATISTICS: [
     '9 · Statistics',
     [
-      'Choose 1-Variable for a single list. Enter each observation in its own row. Read x̄ for the mean, σx for population spread or sx for sample spread.',
+      'Choose 1-Var. Enter each observation in its own row. With Freq on, use 1 for each single observation. Tap Summary. Read x̄ for the mean, σx for population spread or sx for sample spread.',
       'For regression, select a model and enter each x and its corresponding y on the same row.',
     ],
     'For 2, 4, 6 the mean is 4 and the sample standard deviation is 2.',
@@ -87,7 +87,7 @@ const modes: Record<CalcMode, Guide> = {
       'Choose Normal for continuous measurements, Binomial for successes in a fixed number of trials or Poisson for event counts.',
       'For discrete distributions, PD gives the probability of exactly x events and CD gives the probability of at most x. Enter probabilities from 0 to 1. For a normal interval use CD with lower and upper limits.',
     ],
-    'For exactly two heads in three fair tosses, choose Binomial PD with x = 2, n = 3 and p = 0.5. The probability is 0.375.',
+    'For exactly two heads in three fair tosses, choose Binom PD → Variable with x = 2, N = 3 and p = 0.5. The probability is 0.375.',
   ],
   SPREADSHEET: [
     'B · Spreadsheet',
@@ -100,7 +100,7 @@ const modes: Record<CalcMode, Guide> = {
   TABLE: [
     'C · Table',
     [
-      'Enter an expression in x for f(x). Add g(x) to compare two functions. Enter the start, end and step, then generate the table.',
+      'Enter an expression in x for f(x). Add g(x) to compare two functions. Enter the start, end and step, then tap Gen.',
       'Use a larger step if the range produces too many rows. Table and Graph share f and g.',
     ],
     'For x^2 with start −1, end 1 and step 1, the values are 1, 0, 1.',
@@ -135,7 +135,7 @@ const modes: Record<CalcMode, Guide> = {
       'Choose dice or coins. Set the number of trials and run the simulation. Compare the counts for each outcome.',
       'Repeat with more trials to compare observed frequencies with theoretical probabilities.',
     ],
-    'A fair coin has a 50% chance of heads. A run of 100 tosses can give more or fewer than 50 heads.',
+    'Choose Coin Toss and 1 coin. Type 100 in the Tosses field and tap Toss 1 Coin × 100. Heads and tails should total 100. The chance of heads is 50% on each toss, so the count can vary.',
   ],
 };
 
@@ -152,7 +152,7 @@ const help: Guide[] = [
   [
     'Angles, units and constants',
     [
-      'Tap the angle indicator to cycle DEG, RAD and GRAD. One full turn is 360 degrees, 2π radians or 400 grads. A suggested switch recalculates the expression.',
+      'Tap DEG or RAD to switch between degrees and radians. One full turn is 360 degrees or 2π radians. Tapping a suggested switch recalculates the expression.',
       'Use SHIFT then OPTN for units, SHIFT then 7 for constants and SHIFT then 8 for conversions. Use compatible units on both sides.',
     ],
     'sin(30) in DEG and sin(π ÷ 6) in RAD both give 0.5.',
@@ -161,15 +161,15 @@ const help: Guide[] = [
     'Memory, CALC and SOLVE',
     [
       'Calculate a value, tap STO and select a variable. Use SHIFT then STO for RCL to recall it. M+ adds to memory and SHIFT then M+ subtracts.',
-      'Enter an expression with a variable and tap CALC to substitute values. Use SHIFT then CALC for SOLVE. Give a starting value near the root you want.',
+      'Use ALPHA then ) for x. Enter an expression with a variable and tap CALC to substitute values. Use SHIFT then CALC for SOLVE. Give a starting value near the root you want.',
     ],
-    'For x² − 9, starting near 2 can find 3. Starting near −2 can find −3. Use Equation for all polynomial roots.',
+    'Enter x² − 9, tap SHIFT then CALC, set the guess to 2 and tap Solve x to find 3. Repeat with −2 to find −3. Use Equation for all polynomial roots.',
   ],
   [
     'Calculus and scientific notation',
     [
-      'In Calculate, use ∫ with a function of x and lower and upper limits. For d/dx, supply the function and the point where you want the slope. Use RAD for standard trigonometric calculus.',
-      'For powers of ten, enter the significant digits, tap ×10^ and enter the signed exponent.',
+      'In Calculate, tap ∫ for an integral or SHIFT then ∫ for d/dx. Use ◀, ▶ and DEL to edit the example already filled in. Keep the commas. Enter the function first, then both limits for an integral or the evaluation point for a derivative. Use RAD for standard trigonometric calculus.',
+      'For powers of ten, enter the significant digits, tap ×10ˣ and enter the signed exponent.',
     ],
     '∫(x^3,0,2) gives 4. d/dx(x^3+2*x,3) gives 29. The number 3.6 × 10⁻⁵ equals 0.000036.',
   ],
@@ -198,7 +198,7 @@ const help: Guide[] = [
       'If a graph looks flat, check the angle unit and zoom. If a scan fails, check the connection and photo orientation. If camera permission is blocked, allow it in Android app settings or choose an existing photo.',
       'History, saved formulas and settings live on this device. Copy important work before clearing app data or uninstalling. If Gemini is busy or rate limited, wait before trying again.',
     ],
-    'If √(−1) fails in Calculate, open MENU → Complex and evaluate it there to obtain i.',
+    '√(−1) gives i in both Calculate and Complex. To plot it, open MENU → Complex, evaluate it and tap Phasor.',
   ],
 ];
 

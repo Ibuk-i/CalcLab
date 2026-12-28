@@ -126,7 +126,7 @@ function tokenize(s: string, base: number): LatexToken[] {
       i = s.length;
       continue;
     }
-    const sciShort = rest.match(/^×10\^([0-9+\-a-zA-Z.]+)/);
+    const sciShort = rest.match(/^×10\^([+−-]?[0-9a-zA-Z.]+)/);
     if (sciShort) {
       at(sciShort[0].length, `\\times 10^{${sciShort[1]}}`);
       continue;
@@ -175,15 +175,19 @@ function tokenize(s: string, base: number): LatexToken[] {
       i = s.length;
       continue;
     }
-    const simplePower = rest.match(/^\^([a-zA-Z0-9.-]+)/);
+    const simplePower = rest.match(/^\^([+−-]?[a-zA-Z0-9.]+)/);
     if (simplePower) {
       at(simplePower[0].length, `^{${simplePower[1]}}`, 'power');
       continue;
     }
-    if (rest.startsWith('⁻¹')) at(2, '^{-1}', 'power');
-    else if (rest.startsWith('²')) at(1, '^{2}', 'power');
-    else if (rest.startsWith('³')) at(1, '^{3}', 'power');
-    else if (rest.startsWith('°')) at(1, '^\\circ ', 'power');
+    if (rest.startsWith('⁻¹')) {
+      at(2, '^{-1}', 'power');
+      continue;
+    }
+    if (rest.startsWith('²') || rest.startsWith('³') || rest.startsWith('°')) {
+      at(1, rest[0] === '²' ? '^{2}' : rest[0] === '³' ? '^{3}' : '^\\circ ', 'power');
+      continue;
+    }
 
     // Numbers (including scientific notation such as 1e-3)
     const num = rest.match(/^(?:\d+(?:\.\d*)?|\.\d+)(?:[eE][+-]?\d+)?/);
