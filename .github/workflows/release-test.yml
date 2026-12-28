@@ -35,6 +35,7 @@ jobs:
           echo "$HASH  release.apk" | sha256sum -c -
           tools=$(find "$ANDROID_HOME/build-tools" -name apksigner | sort -V | tail -1 | xargs dirname)
           echo "$tools" >> "$GITHUB_PATH"
+          echo "$ANDROID_HOME/platform-tools" >> "$GITHUB_PATH"
           export PATH="$tools:$PATH"
           apksigner verify --print-certs release.apk > cert.txt
           grep -i "$(openssl x509 -in scripts/android-release-cert.pem -outform der | sha256sum | cut -d' ' -f1)" cert.txt
@@ -81,7 +82,7 @@ jobs:
           adb install test.apk
           adb shell svc wifi enable
           sleep 12
-          convert -size 900x400 xc:white -font DejaVu-Sans -pointsize 90 -gravity center -annotate 0 '12 + 30' calclab-math.png
+          java -Djava.awt.headless=true scripts/release-test/MathImage.java
           adb push calclab-math.png /sdcard/Download/
           adb shell am broadcast -a android.intent.action.MEDIA_SCANNER_SCAN_FILE -d file:///sdcard/Download/calclab-math.png
       - name: Stage signed update
