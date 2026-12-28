@@ -6,6 +6,10 @@ on:
         description: Use the Gemini test key for live requests with generated math only
         type: boolean
         default: false
+      focused:
+        description: Only recheck live camera, gallery and Auto-Fix
+        type: boolean
+        default: false
       tag:
         description: Public Android release to update
         type: string
@@ -139,9 +143,13 @@ jobs:
           grep -q 'PASS gallery' gallery.log
       - name: Check live Gemini features independently
         if: always() && inputs.live && hashFiles('connected') != ''
+        env:
+          FOCUSED: ${{ inputs.focused }}
         run: |
           failures=0
-          for test in steps fix exact formula phasor equation matrix vector complex; do
+          tests="steps fix exact formula phasor equation matrix vector complex"
+          if [ "$FOCUSED" = true ]; then tests=fix; fi
+          for test in $tests; do
             adb shell am instrument -w -e live true -e test "$test" com.arko.calclab.check/.ReleaseTest | tee "$test.log"
             grep -q "PASS $test" "$test.log" || failures=1
             sleep 5

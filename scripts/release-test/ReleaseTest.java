@@ -195,6 +195,7 @@ public class ReleaseTest extends Instrumentation {
             Thread.sleep(250);
             tap("Save & Test");
             waitFor("document.querySelector('dialog[open] [role=status]')?.innerText.includes('Connected')","Gemini connection",40);
+            js("document.querySelector('[aria-label=\"Close AI settings\"]').click()");
             Thread.sleep(1000);
         }
     }
@@ -254,6 +255,7 @@ public class ReleaseTest extends Instrumentation {
 
     void photo(String which) throws Exception {
         if (!live()) js("localStorage.setItem('calclab_gemini_api_key',crypto.randomUUID())");
+        waitFor("document.hasFocus()","WebView focus",30);
         js("document.querySelector('[aria-label=\"Scan or upload math\"]').click()");
         if (which.equals("camera")) {
             tap("Camera");
@@ -269,16 +271,15 @@ public class ReleaseTest extends Instrumentation {
             waitFor("document.querySelector('input[type=file]')","Upload option",5);
             String xy = js("(()=>{const el=[...document.querySelectorAll('label')].find(b=>b.textContent.trim()==='Upload');el.scrollIntoView({block:'center'});const r=el.getBoundingClientRect();return [r.x+r.width/2,r.y+r.height/2,devicePixelRatio]})()");
             org.json.JSONArray a = new org.json.JSONArray(xy);
-            int[] offset = new int[2];
-            runOnMainSync(()->view.getLocationOnScreen(offset));
-            float x=(float)(a.getDouble(0)*a.getDouble(2)+offset[0]);
-            float y=(float)(a.getDouble(1)*a.getDouble(2)+offset[1]);
+            float x=(float)(a.getDouble(0)*a.getDouble(2));
+            float y=(float)(a.getDouble(1)*a.getDouble(2));
             long now=SystemClock.uptimeMillis();
             for (int action : new int[]{0,1}) {
                 MotionEvent ev=MotionEvent.obtain(now,SystemClock.uptimeMillis(),action,x,y,0);
                 ev.setSource(InputDevice.SOURCE_TOUCHSCREEN);
-                sendPointerSync(ev);
+                runOnMainSync(()->view.dispatchTouchEvent(ev));
                 ev.recycle();
+                Thread.sleep(100);
             }
             report("Waiting for Android picker");
             waitFor("document.querySelector('img[alt=\"Math photo preview\"]')?.naturalWidth","Gallery preview",60);
@@ -326,6 +327,11 @@ public class ReleaseTest extends Instrumentation {
                 try { report("Screen: "+js("document.body.innerText.slice(0,420)")); } catch(Exception ignored) {}
             } else {
                 try {
+                    for (String reason : new String[]{"Could not verify","unreadable data","empty response","no result","proposed","usable correction","changed a number","still gives","No readable","closer photo","key first","permission denied","Syntax ERROR","Connected","Reading photo"}) {
+                        if ("true".equals(js("document.body.innerText.includes('"+reason+"')"))) report("Status: "+reason);
+                    }
+                    report("Alert present: "+js("!!document.querySelector('[role=alert]')"));
+                    report("Scan response present: "+js("!!document.querySelector('[aria-label=\"Review scan\"]')"));
                     for (String reason : new String[]{"Google rejected","usage limit","unavailable","could not use","Could not reach","too long","No matching","unexpected reply","No readable","try again","Retry photo","Review the expression","Open Calculate","Camera permission","Camera unavailable"}) {
                         if ("true".equals(js("document.body.innerText.includes('"+reason+"')"))) report("Status: "+reason);
                     }
