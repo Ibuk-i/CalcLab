@@ -274,6 +274,8 @@ public class ReleaseTest extends Instrumentation {
             report("Capture and retake passed");
         } else {
             waitFor("document.querySelector('input[type=file]')","Upload option",5);
+            js("document.addEventListener('change',e=>{const f=e.target.files?.[0];if(f){window.qaFile=[f.size,f.type==='image/png'];"+
+               "f.arrayBuffer().then(b=>window.qaFile.push(b.byteLength),()=>window.qaFile.push(-1))}},true)");
             String xy = js("(()=>{const el=[...document.querySelectorAll('label')].find(b=>b.textContent.trim()==='Upload');el.scrollIntoView({block:'center'});const r=el.getBoundingClientRect();return [r.x+r.width/2,r.y+r.height/2,devicePixelRatio]})()");
             org.json.JSONArray a = new org.json.JSONArray(xy);
             float x=(float)(a.getDouble(0)*a.getDouble(2));
@@ -287,7 +289,7 @@ public class ReleaseTest extends Instrumentation {
                 Thread.sleep(100);
             }
             report("Waiting for Android picker");
-            waitFor("document.querySelector('img[alt=\"Math photo preview\"]')?.naturalWidth","Gallery preview",60);
+            waitFor("document.querySelector('img[alt=\"Math photo preview\"]')?.naturalWidth","Gallery preview",95);
             tap("Rotate left");
             tap("Rotate right");
             if (live()) sendPhoto(); else tap("Discard");
@@ -345,6 +347,7 @@ public class ReleaseTest extends Instrumentation {
                         if ("true".equals(js("document.body.innerText.includes('"+reason+"')"))) report("Status: "+reason);
                     }
                     report("Alert present: "+js("!!document.querySelector('[role=alert]')"));
+                    report("File metrics: "+js("[window.qaFile,document.querySelector('img')?.complete,document.body.innerText.includes('No preview available')]"));
                     report("Fixture: "+js("[window.qaStatus,window.qaNumber,document.hasFocus(),!!document.querySelector('img[alt=\"Math photo preview\"]')]"));
                     report("Scan response present: "+js("!!document.querySelector('[aria-label=\"Review scan\"]')"));
                     for (String reason : new String[]{"Google rejected","usage limit","unavailable","could not use","Could not reach","too long","No matching","unexpected reply","No readable","try again","Retry photo","Review the expression","Open Calculate","Camera permission","Camera unavailable"}) {

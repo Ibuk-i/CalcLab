@@ -84,7 +84,7 @@ jobs:
           fi
           emulator -list-avds | grep -x phone
           java -Djava.awt.headless=true scripts/release-test/MathImage.java
-          emulator -avd phone -camera-back "imagefile:$PWD/calclab-math.png" -no-window -no-boot-anim -no-audio -no-snapshot -gpu swiftshader_indirect > /tmp/emulator.log 2>&1 &
+          emulator -avd phone -camera-back "imagefile:$PWD/camera-sensor.png" -no-window -no-boot-anim -no-audio -no-snapshot -gpu swiftshader_indirect > /tmp/emulator.log 2>&1 &
           timeout 150 adb wait-for-device || { tail /tmp/emulator.log; exit 1; }
           for i in {1..120}; do
             if adb shell getprop sys.boot_completed | grep -q 1; then break; fi
@@ -97,8 +97,12 @@ jobs:
           adb install test.apk
           adb shell svc wifi enable
           sleep 12
-          adb push calclab-math.png /sdcard/Download/
-          adb shell am broadcast -a android.intent.action.MEDIA_SCANNER_SCAN_FILE -d file:///sdcard/Download/calclab-math.png
+          adb push calclab-math.png /sdcard/Pictures/
+          adb shell am broadcast -a android.intent.action.MEDIA_SCANNER_SCAN_FILE -d file:///sdcard/Pictures/calclab-math.png
+          for i in {1..20}; do
+            if adb shell content query --uri content://media/external/images/media --projection _display_name | grep -q calclab-math; then break; fi
+            sleep 2
+          done
       - name: Stage signed update
         if: '!inputs.live'
         run: |
