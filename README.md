@@ -1,5 +1,7 @@
 # CalcLab
 
+[Open CalcLab in your browser](https://ibuk-i.github.io/CalcLab/). Tap **Install** to add the calculator to your device. Open it online once before using it offline. Tap **Manual** for worked examples.
+
 CalcLab is a web/PWA scientific calculator with a Natural Textbook-style display. It supports advanced math modes (complex numbers, matrices/vectors, statistics, graphing, units, formulas, and more) in a fast, keyboard-friendly interface.
 
 ## Features
