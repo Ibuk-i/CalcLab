@@ -267,7 +267,8 @@ public class ReleaseTest extends Instrumentation {
         report("Image metrics: "+js("(()=>{const i=document.querySelector('img[alt*=\"math\" i]');"+
             "const c=document.createElement('canvas');c.width=c.height=96;const g=c.getContext('2d');"+
             "g.drawImage(i,0,0,96,96);const a=g.getImageData(0,0,96,96).data.filter((v,n)=>n%4===0);"+
-            "return [i.naturalWidth,i.naturalHeight,Math.min(...a),Math.max(...a),a.filter(v=>v<100).length]})()"));
+            "const columns=Array.from({length:24},(_,x)=>Math.min(...a.filter((_,n)=>(n%96>>2)===x)));"+
+            "return [i.naturalWidth,i.naturalHeight,Math.min(...a),Math.max(...a),a.filter(v=>v<100).length,columns]})()"));
         tap("Send to Gemini");
         if (photoId() > 0) { inspectScan(); return; }
         waitFor("document.body.innerText.replace(/\\s/g,'').includes('12+30')","Transcription 12 + 30",40);
