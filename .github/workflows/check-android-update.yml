@@ -6,6 +6,10 @@ on:
         description: Earlier successful Build Android APK run ID
         required: true
         type: string
+      camera_only:
+        description: Check camera permission and capture on a current build instead of upgrading
+        type: boolean
+        default: false
 
 permissions:
   actions: read
@@ -25,6 +29,8 @@ jobs:
         with:
           node-version: 24
       - name: Start Android
+        env:
+          CAMERA_ONLY: ${{ inputs.camera_only }}
         run: |
           sudo chmod 666 /dev/kvm
           export PATH="$ANDROID_HOME/cmdline-tools/latest/bin:$ANDROID_HOME/platform-tools:$ANDROID_HOME/emulator:$PATH"
@@ -37,7 +43,7 @@ jobs:
             export ANDROID_AVD_HOME="$(dirname "$(find "$HOME" -name phone.ini -print -quit)")"
           fi
           emulator -list-avds | grep -x phone
-          emulator -avd phone -no-window -no-boot-anim -no-audio -no-snapshot -gpu swiftshader_indirect > /tmp/emulator.log 2>&1 &
+          emulator -avd phone -camera-back emulated -no-window -no-boot-anim -no-audio -no-snapshot -gpu swiftshader_indirect > /tmp/emulator.log 2>&1 &
           timeout 150 adb wait-for-device || { tail /tmp/emulator.log; exit 1; }
           for i in {1..120}; do
             if adb shell getprop sys.boot_completed | grep -q 1; then break; fi
@@ -52,6 +58,11 @@ jobs:
           prefs() {
             adb shell run-as "$app" cat shared_prefs/calculator-v1.xml 2>/dev/null || true
           }
+          if [ "$CAMERA_ONLY" = true ]; then
+          adb shell cmd connectivity airplane-mode enable
+          launch
+          sleep 12
+          else
           adb shell svc wifi enable
           for i in {1..20}; do
             if adb shell ping -c 1 -W 1 ibuk-i.github.io | grep 'PING'; then break; fi
@@ -75,12 +86,14 @@ jobs:
           sleep 20
           prefs
           prefs | grep -q active
+          fi
           pid=$(adb shell pidof "$app" | tr -d '\r')
           adb forward tcp:9222 "localabstract:webview_devtools_remote_$pid"
           node --input-type=module <<'JS'
           import assert from 'node:assert/strict';
           import { once } from 'node:events';
           import { setTimeout as delay } from 'node:timers/promises';
+          import { execFileSync } from 'node:child_process';
           const [page] = await (await fetch('http://127.0.0.1:9222/json')).json();
           const socket = new WebSocket(page.webSocketDebuggerUrl);
           await once(socket, 'open');
@@ -98,7 +111,34 @@ jobs:
             await delay(250);
           }
           assert.equal(await evaluate("document.body.innerText.includes('42')"), true);
-          console.log('Manual visible and 12 + 30 = 42 after offline update');
+          console.log('Manual visible and 12 + 30 = 42 offline');
+          if (process.env.CAMERA_ONLY === 'true') {
+            await evaluate(`localStorage.setItem('calclab_gemini_api_key',crypto.randomUUID()); document.querySelector('[aria-label="Scan or upload math"]').click()`);
+            await delay(500);
+            const tap = text => evaluate(`[...document.querySelectorAll('button')].find(b => b.textContent.trim() === '${text}').click()`);
+            await tap('Camera');
+            await delay(3500);
+            const adb = (...args) => execFileSync('adb', ['shell', ...args], {encoding:'utf8'});
+            adb('uiautomator','dump','/sdcard/ui.xml');
+            const xml = adb('cat','/sdcard/ui.xml');
+            const allow = xml.match(/permission_allow_foreground_only_button[^>]*bounds="\[(\d+),(\d+)\]\[(\d+),(\d+)\]"/);
+            assert.ok(allow, 'Android must present the camera permission dialog');
+            const [,x1,y1,x2,y2] = allow.map(Number);
+            adb('input','tap',String((x1+x2)>>1),String((y1+y2)>>1));
+            for (let i=0;i<20;i++) {
+              if (await evaluate("!!document.querySelector('video')?.videoWidth")) break;
+              await delay(500);
+            }
+            assert.ok(await evaluate("document.querySelector('video')?.videoWidth"), await evaluate('document.body.innerText'));
+            await tap('Capture');
+            await delay(800);
+            assert.ok(await evaluate(`document.querySelector('img[alt="Review captured math"]')?.naturalWidth`));
+            await tap('Retake');
+            await delay(3000);
+            assert.ok(await evaluate("document.querySelector('video')?.videoWidth"));
+            await tap('Cancel');
+            console.log('Camera permission, video, capture, preview and retake passed');
+          }
           socket.close();
           JS
       - name: Diagnostics
