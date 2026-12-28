@@ -301,6 +301,15 @@ public class ReleaseTest extends Instrumentation {
             waitFor("document.querySelector('#root .cl-app-shell button')","Release failed to render",25);
             SharedPreferences prefs=context.getSharedPreferences("calculator-v1",0);
             String test=args.getString("test");
+            // Only inspect the generated arithmetic fixtures. Never inspect headers,
+            // keys, explanations or any data from the device outside this test.
+            if (live() && (test.equals("fix") || test.equals("gallery") || test.equals("camera"))) {
+                js("(()=>{const send=window.fetch.bind(window);window.fetch=async(...args)=>{"+
+                   "const r=await send(...args);window.qaStatus=r.status;"+
+                   "if(r.ok)r.clone().json().then(j=>{const out=JSON.parse(j.candidates[0].content.parts.filter(p=>!p.thought).map(p=>p.text).join(''));"+
+                   "const s=out.fixedExpression??out.parts?.[0];window.qaNumber=typeof s==='string'&&s.length<32?s.replace(/[^0-9+(). \\-=]/g,'?'):'other';}).catch(()=>{});"+
+                   "return r;};})()");
+            }
             switch(test) {
                 case "setup": setup(); break;
                 case "stage":
@@ -331,6 +340,7 @@ public class ReleaseTest extends Instrumentation {
                         if ("true".equals(js("document.body.innerText.includes('"+reason+"')"))) report("Status: "+reason);
                     }
                     report("Alert present: "+js("!!document.querySelector('[role=alert]')"));
+                    report("Fixture: "+js("[window.qaStatus,window.qaNumber,document.hasFocus(),!!document.querySelector('img[alt=\"Math photo preview\"]')]"));
                     report("Scan response present: "+js("!!document.querySelector('[aria-label=\"Review scan\"]')"));
                     for (String reason : new String[]{"Google rejected","usage limit","unavailable","could not use","Could not reach","too long","No matching","unexpected reply","No readable","try again","Retry photo","Review the expression","Open Calculate","Camera permission","Camera unavailable"}) {
                         if ("true".equals(js("document.body.innerText.includes('"+reason+"')"))) report("Status: "+reason);

@@ -34,6 +34,9 @@ for attempt in range(12):
         print("Picker",sorted({n.get("resource-id","") for n in root.iter("node")})[:40])
         continue
     x,y,r,b = map(int,re.findall(r"\d+",targets[0].get("bounds")))
+    if sys.argv[1] == "gallery":
+        # Let the Android picker finish animating and index the thumbnail.
+        time.sleep(2)
     adb("input","tap",str((x+r)//2),str((y+b)//2))
     print("Selected", sys.argv[1],x,y,r,b)
     time.sleep(2)
