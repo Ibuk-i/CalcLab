@@ -288,6 +288,13 @@ export async function suggestErrorFix(
   );
   if (!record(data) || !shortText(data.fixedExpression) || !shortText(data.reason))
     throw new Error('No usable correction was returned.');
+  // A syntax repair must not silently supply an operand or change a measurement.
+  if (/^(CALCULATE|COMPLEX)\b/i.test(mode)) {
+    const literals = (input: string) =>
+      (input.match(/(?:\d+\.?\d*|\.\d+)(?:[eE][+-]?\d+)?/g) ?? []).join('|');
+    if (literals(expression) !== literals(data.fixedExpression))
+      throw new Error('The suggested fix changed a number. Check the operands and edit the input manually.');
+  }
   return { fixedExpression: data.fixedExpression.trim(), reason: data.reason.trim().replace(/\s+/g, ' ') };
 }
 

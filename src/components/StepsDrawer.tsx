@@ -47,8 +47,8 @@ function Drawer({ expression, result, mode, angleUnit, decimal, resultLatex, com
     setView(null);
     setCopied(null);
   };
-  function toggle(next: 'steps' | 'exact') {
-    if (next === view) {
+  function toggle(next: 'steps' | 'exact', retry = false) {
+    if (next === view && !retry) {
       close();
       return;
     }
@@ -132,7 +132,12 @@ function Drawer({ expression, result, mode, angleUnit, decimal, resultLatex, com
               Working…
             </div>
           ) : error ? (
-            <p role="alert">{error}</p>
+            <div role="alert" className="flex items-center gap-2">
+              <span className="flex-1">{error}</span>
+              <button type="button" className={pill} onClick={() => toggle(view, true)}>
+                Retry
+              </button>
+            </div>
           ) : view === 'steps' && steps ? (
             <>
               <ol className="divide-y divide-lab-border/70">

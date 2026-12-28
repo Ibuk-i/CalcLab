@@ -66,6 +66,12 @@ test('step requests send result and mode and validate every returned step', asyn
 test('fix validates the response and blocks code-like expressions before live preview', async () => {
   payload = { fixedExpression: '2+3', reason: 'Removed duplicate operator' };
   assert.deepEqual(await suggestErrorFix('2+*3', 'Syntax ERROR'), payload);
+  payload = { fixedExpression: '2+0', reason: 'Added a zero' };
+  await assert.rejects(suggestErrorFix('2+', 'Syntax ERROR', 'CALCULATE DEG'), /changed a number/);
+  payload = { fixedExpression: '1/1', reason: 'Avoid division by zero' };
+  await assert.rejects(suggestErrorFix('1/0', 'Math ERROR', 'COMPLEX RAD'), /changed a number/);
+  payload = { fixedExpression: 'sqrt(16)', reason: 'Closed parenthesis' };
+  assert.deepEqual(await suggestErrorFix('sqrt(16', 'Syntax ERROR'), payload);
   payload = { fixedExpression: '2+3' };
   await assert.rejects(() => suggestErrorFix('2+*3', 'Syntax ERROR'), /correction/);
   for (const bad of [
