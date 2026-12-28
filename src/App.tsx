@@ -2,6 +2,7 @@ import type { Scan } from './lib/scan';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Moon, Sun } from 'lucide-react';
 import { AiSettingsButton } from './components/AiSettingsModal';
+import { ManualButton } from './components/ManualButton';
 import { OpenAiSettings } from './lib/aiSettingsContext';
 import { safeScalarExpression } from './lib/calculationHints';
 import { ConstOverlay } from './components/ConstOverlay';
@@ -864,7 +865,7 @@ export function App() {
             <span className="text-[10px] font-mono cl-brand-sub truncate">Scientific Calculator</span>
           </div>
           <div className="flex items-center gap-2 shrink-0">
-            <span className="text-[10px] font-mono cl-brand-meta">Natural-V.P.A.M.</span>
+            <ManualButton mode={mode} />
             <AiSettingsButton open={aiSettingsOpen} setOpen={setAiSettingsOpen} />
             <button
               type="button"
