@@ -228,11 +228,14 @@ public class ReleaseTest extends Instrumentation {
             switch(test) {
                 case "stage":
                     for(int i=0;i<45 && !prefs.contains("pending");i++) Thread.sleep(1000);
+                    // Let the background atomic move and preference commit finish before stopping the process.
+                    Thread.sleep(2000);
                     report("pending="+prefs.getLong("pending",0));
                     if(!prefs.contains("pending"))throw new AssertionError("No update staged");
                     break;
                 case "offline":
-                    Thread.sleep(2000);
+                    for (int i=0;i<60 && prefs.getLong("active",0)==0;i++) Thread.sleep(250);
+                    report("Update state: "+prefs.getAll());
                     report("active="+prefs.getLong("active",0));
                     if(prefs.getLong("active",0)!=Long.parseLong(args.getString("version")))throw new AssertionError("Version mismatch");
                     calculator();
@@ -242,6 +245,7 @@ public class ReleaseTest extends Instrumentation {
             out.putString("stream","PASS "+test);
             finish(Activity.RESULT_OK,out);
         } catch(Throwable t) {
+            try { report("Screen: "+js("document.body.innerText.slice(0,420)")); } catch(Exception ignored) {}
             out.putString("stream","FAILED "+t.toString());
             finish(Activity.RESULT_CANCELED,out);
         }
