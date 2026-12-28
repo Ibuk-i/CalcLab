@@ -6,16 +6,16 @@ import javax.imageio.ImageIO;
 class MathImage {
     public static void main(String[] args) throws Exception {
         int id = args.length == 0 ? 0 : Integer.parseInt(args[0]);
-        // Keep the imagefile sensor landscape. Compensate for its nonuniform
-        // mapping to the 960 x 1280 portrait WebView preview.
+        // The 960 x 1280 portrait preview scales the landscape sensor by
+        // 4/3 from its top left. Only the first 720 x 960 pixels are visible.
         BufferedImage image = new BufferedImage(1280, 960, BufferedImage.TYPE_INT_RGB);
         Graphics2D canvas = image.createGraphics();
         canvas.setColor(Color.WHITE);
         canvas.fillRect(0, 0, image.getWidth(), image.getHeight());
         if (id > 0) {
             BufferedImage original = ImageIO.read(new File("calclab-math.png"));
-            canvas.translate(640, 480);
-            canvas.scale(4.0 / 3, 3.0 / 4);
+            canvas.translate(360, 480);
+            canvas.scale(0.75, 0.75);
             boolean sideways = id > 8;
             if (sideways) canvas.rotate(-Math.PI / 2);
             double scale = Math.min((sideways ? 1120. : 840.) / original.getWidth(),
