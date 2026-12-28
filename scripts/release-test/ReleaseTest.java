@@ -46,7 +46,9 @@ public class ReleaseTest extends Instrumentation {
     }
 
     void tap(String text) throws Exception {
-        String button = "Array.from(document.querySelectorAll('button')).find(b=>b.textContent.trim()==='"+text+"' && !b.disabled)";
+        // Matrix dimension choices can have the same label as the history count.
+        String selector = text.matches("[1-4]") ? ".grid-cols-4 > button" : "button";
+        String button = "Array.from(document.querySelectorAll('"+selector+"')).find(b=>b.textContent.trim()==='"+text+"' && !b.disabled)";
         waitFor(button,text,12);
         js(button+".click()");
         Thread.sleep(400);

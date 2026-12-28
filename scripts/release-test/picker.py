@@ -31,9 +31,9 @@ for attempt in range(12):
     adb("input","tap",str((x+r)//2),str((y+b)//2))
     print("Selected", sys.argv[1],x,y,r,b)
     time.sleep(2)
-    if "com.arko.calclab.live.publicapp" in adb("dumpsys","window","windows").split("mCurrentFocus=")[-1][:160]:
+    if not sp.check_output(["adb","shell","pidof com.arko.calclab.live.publicapp || true"],text=True).strip():
         break
-    if "com.arko.calclab.live.publicapp" in adb("dumpsys","activity","activities").split("mResumedActivity:")[-1][:160]:
+    if "com.google.android.providers.media.module" not in adb("dumpsys","window","windows").split("mCurrentFocus=")[-1][:160]:
         break
     if sys.argv[1] == "camera":
         break
