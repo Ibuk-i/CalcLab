@@ -317,7 +317,7 @@ export async function suggestErrorFix(
   signal?: AbortSignal,
 ): Promise<ErrorFixSuggestion> {
   const data = await askGeminiJson<unknown>(
-    'Correct a calculator input with the smallest necessary edit. Respect its mode and syntax. Preserve the intended math and variable names. Do not invent missing data or return code. For a JSON array of coefficients return the same shape as a JSON string with numeric entries. If no justified correction exists, keep the original expression and explain why. Return JSON only: {"fixedExpression":"corrected input","reason":"one short sentence"}.',
+    'Correct a calculator input with the smallest necessary edit. Respect its mode and syntax. Preserve the intended math and variable names. Remove an extra trailing closing parenthesis instead of moving it. Check that all parentheses are balanced. Do not invent missing data or return code. For a JSON array of coefficients return the same shape as a JSON string with numeric entries. If no justified correction exists, keep the original expression and explain why. Return JSON only: {"fixedExpression":"corrected input","reason":"one short sentence"}.',
     JSON.stringify({ expression, errorMessage, mode }),
     signal,
   );
@@ -329,6 +329,18 @@ export async function suggestErrorFix(
       (input.match(/(?:\d+\.?\d*|\.\d+)(?:[eE][+-]?\d+)?/g) ?? []).join('|');
     if (literals(expression) !== literals(data.fixedExpression))
       throw new Error('The suggested fix changed a number. Check the operands and edit the input manually.');
+    // A model sometimes moves an unmatched closing bracket to the front.
+    // Only fall back to the original operands when removing one final ')' is sufficient.
+    const original = expression.trim();
+    if (
+      /syntax/i.test(errorMessage) &&
+      original.endsWith(')') &&
+      !safeScalarExpression(original) &&
+      !safeScalarExpression(data.fixedExpression) &&
+      safeScalarExpression(original.slice(0, -1))
+    ) {
+      return { fixedExpression: original.slice(0, -1).trim(), reason: 'Removed an extra closing parenthesis.' };
+    }
   }
   return { fixedExpression: data.fixedExpression.trim(), reason: data.reason.trim().replace(/\s+/g, ' ') };
 }

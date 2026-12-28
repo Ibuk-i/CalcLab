@@ -294,9 +294,13 @@ function PhotoReview({
     return () => URL.revokeObjectURL(src);
   }, [file]);
   async function submit() {
-    if (!turns) return send(file);
     const image = img.current;
-    if (!image?.naturalWidth) return setError('Wait for the preview or send the original.');
+    // Android's picker may supply an empty MIME type or a temporary content URI.
+    // Send the decoded preview pixels even when no rotation was requested.
+    if (!image?.naturalWidth) {
+      if (!turns && /^image\/(jpeg|png|webp|heic|heif)$/i.test(file.type)) return send(file);
+      return setError('Wait for the preview or choose another photo.');
+    }
     setBusy(true);
     try {
       const canvas = document.createElement('canvas');
@@ -310,12 +314,15 @@ function PhotoReview({
       ctx.translate(canvas.width / 2, canvas.height / 2);
       ctx.rotate((turns * Math.PI) / 2);
       ctx.drawImage(image, -w / 2, -h / 2, w, h);
-      const blob = await new Promise<Blob | null>((resolve) => canvas.toBlob(resolve, 'image/png'));
+      const png = file.type === 'image/png' && w * h < 3000000;
+      const blob = await new Promise<Blob | null>((resolve) =>
+        canvas.toBlob(resolve, png ? 'image/png' : 'image/jpeg', 0.94),
+      );
       if (!blob) throw new Error();
-      if (img.current === image) send(new File([blob], 'rotated.png', { type: blob.type }));
+      if (img.current === image) send(new File([blob], png ? 'math.png' : 'math.jpg', { type: blob.type }));
     } catch {
       setBusy(false);
-      setError('Could not rotate this image. Try the original.');
+      setError('Could not prepare this image. Try a smaller photo.');
     }
   }
   const button = 'cursor-pointer rounded-full px-2 py-1 border border-lab-border bg-lab-action text-lab-ink';

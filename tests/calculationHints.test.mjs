@@ -89,6 +89,16 @@ test('fix validates the response and blocks code-like expressions before live pr
   for (const good of ['sin(30)', '1÷2', '√(4)', 'Ans+5', '3+4i', '2∠45'])
     assert.equal(safeScalarExpression(good), true, good);
 });
+test('a malformed Gemini repair can only drop a redundant trailing parenthesis', async () => {
+  payload = { fixedExpression: '(2+2', reason: 'Moved parenthesis' };
+  const fix = await suggestErrorFix('2+2)', 'Syntax ERROR', 'CALCULATE DEG');
+  assert.equal(fix.fixedExpression, '2+2');
+  assert.match(fix.reason, /extra closing/);
+  assert.deepEqual(await suggestErrorFix('2+2+)', 'Syntax ERROR', 'CALCULATE DEG'), payload);
+  assert.deepEqual(await suggestErrorFix('(2+2)', 'Math ERROR', 'CALCULATE DEG'), payload);
+  await assert.rejects(suggestErrorFix('2+3)', 'Syntax ERROR', 'CALCULATE DEG'), /changed a number/);
+});
+
 test('only matching finite exact suggestions are accepted', async () => {
   payload = { exactLatex: '\\frac{1}{3}', evaluatableExpression: '1/3' };
   assert.deepEqual(await convertToExactForm('2/6', '0.3333333333'), payload);

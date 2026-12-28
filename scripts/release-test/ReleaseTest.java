@@ -245,6 +245,11 @@ public class ReleaseTest extends Instrumentation {
     }
 
     void sendPhoto() throws Exception {
+        // Record frame dimensions and contrast only for the generated fixture.
+        report("Image metrics: "+js("(()=>{const i=document.querySelector('img[alt*=\"math\" i]');"+
+            "const c=document.createElement('canvas');c.width=c.height=96;const g=c.getContext('2d');"+
+            "g.drawImage(i,0,0,96,96);const a=g.getImageData(0,0,96,96).data.filter((v,n)=>n%4===0);"+
+            "return [i.naturalWidth,i.naturalHeight,Math.min(...a),Math.max(...a),a.filter(v=>v<100).length]})()"));
         tap("Send to Gemini");
         waitFor("document.body.innerText.replace(/\\s/g,'').includes('12+30')","Transcription 12 + 30",40);
         report("Gemini transcribed 12 + 30");
@@ -265,7 +270,7 @@ public class ReleaseTest extends Instrumentation {
             waitFor("document.querySelector('img[alt=\"Review captured math\"]')?.naturalWidth","Capture",6);
             tap("Retake");
             waitFor("document.querySelector('video')?.videoWidth","Retake",10);
-            if (live()) { tap("Capture"); sendPhoto(); } else tap("Cancel");
+            if (live()) { Thread.sleep(1500); tap("Capture"); sendPhoto(); } else tap("Cancel");
             report("Capture and retake passed");
         } else {
             waitFor("document.querySelector('input[type=file]')","Upload option",5);
@@ -336,7 +341,7 @@ public class ReleaseTest extends Instrumentation {
                 try { report("Screen: "+js("document.body.innerText.slice(0,420)")); } catch(Exception ignored) {}
             } else {
                 try {
-                    for (String reason : new String[]{"Could not verify","unreadable data","empty response","no result","proposed","usable correction","changed a number","still gives","No readable","closer photo","key first","permission denied","Syntax ERROR","Connected","Reading photo"}) {
+                    for (String reason : new String[]{"Choose a JPEG","Could not open","Could not prepare","Could not verify","unreadable data","empty response","no result","proposed","usable correction","changed a number","still gives","No readable","closer photo","key first","permission denied","Syntax ERROR","Connected","Reading photo"}) {
                         if ("true".equals(js("document.body.innerText.includes('"+reason+"')"))) report("Status: "+reason);
                     }
                     report("Alert present: "+js("!!document.querySelector('[role=alert]')"));
