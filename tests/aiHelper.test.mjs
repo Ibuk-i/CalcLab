@@ -130,6 +130,17 @@ test('circuit summary sends only polar data and rejects incomplete responses', a
     phasors: points,
     context: 'Solution x',
   });
+  answer({ ...summary, circuitType: 'RL load', powerFactor: '0.8 leading' });
+  const v = { label: 'V', magnitude: 120, angleDeg: 0 };
+  const i = { label: 'I', magnitude: 5, angleDeg: -60 };
+  const lag = await ai.getPhasorSummary([v, i]);
+  assert.equal(lag.circuitType, 'Voltage and current');
+  assert.equal(lag.phaseRelation, 'Current lags voltage by 60°');
+  assert.equal(lag.powerFactor, 'PF ≈ 0.500 lagging');
+  const lead = await ai.getPhasorSummary([i, { ...v, angleDeg: 240 }]);
+  assert.equal(lead.powerFactor, 'PF ≈ 0.500 leading');
+  assert.equal((await ai.getPhasorSummary([v, { ...i, magnitude: 0 }])).powerFactor, undefined);
+  assert.deepEqual(await ai.getPhasorSummary(points), summary);
   answer({ ...summary, powerFactor: 0.8 });
   await assert.rejects(ai.getPhasorSummary(points), /incomplete/);
   ai.clearGeminiApiKey();
