@@ -5,15 +5,18 @@ import javax.imageio.ImageIO;
 
 class MathImage {
     public static void main(String[] args) throws Exception {
-        BufferedImage image = new BufferedImage(1280, 960, BufferedImage.TYPE_INT_RGB);
+        int id = args.length == 0 ? 0 : Integer.parseInt(args[0]);
+        // The emulator imagefile backend scales its input to the WebView
+        // preview (960 x 1280). Feed it an upright frame at that aspect ratio.
+        BufferedImage image = new BufferedImage(id > 0 ? 960 : 1280, id > 0 ? 1280 : 960, BufferedImage.TYPE_INT_RGB);
         Graphics2D canvas = image.createGraphics();
         canvas.setColor(Color.WHITE);
         canvas.fillRect(0, 0, image.getWidth(), image.getHeight());
-        if (args.length > 0 && Integer.parseInt(args[0]) > 0) {
+        if (id > 0) {
             BufferedImage original = ImageIO.read(new File("calclab-math.png"));
-            canvas.translate(640, 480);
-            canvas.rotate(Integer.parseInt(args[0]) > 8 ? -Math.PI : -Math.PI / 2);
-            boolean sideways = Integer.parseInt(args[0]) > 8;
+            canvas.translate(480, 640);
+            boolean sideways = id > 8;
+            if (sideways) canvas.rotate(-Math.PI / 2);
             double scale = Math.min((sideways ? 1120. : 840.) / original.getWidth(),
                                     (sideways ? 840. : 1120.) / original.getHeight());
             canvas.scale(scale, scale);
