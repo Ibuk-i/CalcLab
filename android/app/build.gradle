@@ -11,7 +11,7 @@ android {
     namespace = "com.arko.calclab"
     compileSdk = rootProject.ext.compileSdkVersion
     defaultConfig {
-        applicationId "com.arko.calclab"
+        applicationId "com.arko.calclab.live"
         minSdkVersion rootProject.ext.minSdkVersion
         targetSdkVersion rootProject.ext.targetSdkVersion
         versionCode 1
