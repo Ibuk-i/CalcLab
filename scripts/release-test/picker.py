@@ -22,7 +22,7 @@ for attempt in range(12):
         if sys.argv[1] == "camera":
             if "permission_allow_foreground_only_button" in rid:
                 targets.append(node)
-        elif "calclab-math" in text.lower() or rid.endswith(("/icon_thumb","/photo_thumbnail","/thumbnail")):
+        elif "calclab-math" in text.lower() or rid.endswith(("/icon_thumbnail","/icon_thumb","/photo_thumbnail","/thumbnail")):
             targets.append(node)
     if not targets:
         print("Picker",sorted({n.get("resource-id","") for n in root.iter("node")})[:40])

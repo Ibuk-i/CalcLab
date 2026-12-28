@@ -59,6 +59,51 @@ public class ReleaseTest extends Instrumentation {
         }
     }
 
+    void fill(String... values) throws Exception {
+        for(int i=0;i<values.length;i++) {
+            String element = "Array.from(document.querySelectorAll('input')).filter(e=>e.offsetWidth>1)[" + i + "]";
+            waitFor(element, "Input " + i, 3);
+            js("(e=>{e.focus();Object.getOwnPropertyDescriptor(HTMLInputElement.prototype,'value').set.call(e,"+
+                org.json.JSONObject.quote(values[i])+");e.dispatchEvent(new Event('input',{bubbles:true}));})("+element+")");
+            Thread.sleep(180);
+        }
+    }
+
+    void contains(String result) throws Exception {
+        waitFor("document.body.innerText.replace(/\\s/g,'').includes("+org.json.JSONObject.quote(result)+")",result,5);
+    }
+
+    void press(String key) throws Exception {
+        js("window.dispatchEvent(new KeyboardEvent('keydown',{key:'"+key+"'}))");
+        Thread.sleep(240);
+    }
+
+    void example(String mode) throws Exception {
+        switch(mode) {
+            case "Complex":
+                press("Escape"); type("3+4i"); press("Enter"); tap("Phasor"); contains("53.13"); break;
+            case "Equation":
+                fill("2","3","13","3","-2","0"); tap("Solve System"); contains("x=2"); contains("y=3");
+                tap("Polynomial"); fill("2","-7","3"); tap("Solve Roots"); contains("0.5"); break;
+            case "Statistics":
+                fill("2","1","4","1","6","1"); tap("Summary"); contains("sx=2"); break;
+            case "Distribution":
+                tap("Binom PD"); fill("2","3","0.5"); contains("0.375"); break;
+            case "Inequality":
+                tap("< 0"); fill("1","0","-4"); contains("-2<x<2"); break;
+            case "Ratio":
+                fill("2","3","12"); contains("X=8"); break;
+            case "Graph":
+                fill("sin(x)","cos(x)"); contains("(45,0.70711)"); break;
+            case "Math Box":
+                tap("Coin Toss"); fill("100"); tap("Toss 1 Coin × 100"); contains("Totalflips:100"); break;
+            case "Calculate":
+                press("Escape"); type("4701"); press("Enter"); tap("E24"); contains("4.7kΩ"); break;
+            default: return;
+        }
+        report("Example passed "+mode);
+    }
+
     void calculator() throws Exception {
         type("12+30");
         js("window.dispatchEvent(new KeyboardEvent('keydown',{key:'Enter'}))");
@@ -66,6 +111,7 @@ public class ReleaseTest extends Instrumentation {
         report("12+30 = 42");
         String[] names = {"Complex","Base-N","Matrix","Complex Matrix","Vector","Equation","Formulas",
             "Statistics","Distribution","Spreadsheet","Table","Inequality","Ratio","Graph","Math Box","Calculate"};
+        String failures = "";
         for (String mode : names) {
             js("Array.from(document.querySelectorAll('button')).find(b=>b.innerText.includes('MENU')).click()");
             String tile = "Array.from(document.querySelectorAll('button span')).find(b=>b.textContent==='"+mode+"' && b.closest('button').querySelector('span.absolute'))";
@@ -77,7 +123,13 @@ public class ReleaseTest extends Instrumentation {
             js("document.querySelector('dialog[open]').close()");
             Thread.sleep(250);
             report("Opened "+mode);
+            try { example(mode); }
+            catch (AssertionError error) {
+                failures += mode + " ";
+                report("Example failure "+mode+" "+error+" "+js("document.body.innerText.slice(0,420)"));
+            }
         }
+        if(!failures.isEmpty()) throw new AssertionError(failures);
     }
 
     void photo(String which) throws Exception {
