@@ -7,7 +7,8 @@ import xml.etree.ElementTree as ET
 def adb(*args):
     return sp.check_output(["adb", "shell", *args], text=True, timeout=12)
 
-for attempt in range(12):
+selected = False
+for attempt in range(18):
     time.sleep(2)
     try:
         adb("uiautomator","dump","/sdcard/qa.xml")
@@ -31,6 +32,8 @@ for attempt in range(12):
         elif "calclab-math" in text.lower() or rid.endswith(("/icon_thumbnail","/icon_thumb","/photo_thumbnail","/thumbnail")):
             targets.append(node)
     if not targets:
+        if selected and any(n.get("package") == "com.arko.calclab.live.publicapp" for n in root.iter("node")):
+            break
         print("Picker",sorted({n.get("resource-id","") for n in root.iter("node")})[:40])
         continue
     x,y,r,b = map(int,re.findall(r"\d+",targets[0].get("bounds")))
@@ -38,12 +41,13 @@ for attempt in range(12):
         # Let the Android picker finish animating and index the thumbnail.
         time.sleep(2)
     adb("input","tap",str((x+r)//2),str((y+b)//2))
+    selected = True
     print("Selected", sys.argv[1],x,y,r,b)
     time.sleep(2)
     if not sp.check_output(["adb","shell","pidof com.arko.calclab.live.publicapp || true"],text=True).strip():
         break
-    if "com.google.android.providers.media.module" not in adb("dumpsys","window","windows").split("mCurrentFocus=")[-1][:160]:
-        break
+    # An emulator responsiveness dialog can temporarily own focus.
+    # Recheck the picker hierarchy instead of assuming the tap succeeded.
     if sys.argv[1] == "camera":
         break
 else:

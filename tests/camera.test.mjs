@@ -1,7 +1,17 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { setImmediate as flush } from 'node:timers/promises';
-import { startCamera } from '../src/lib/camera.ts';
+import { startCamera, mathPhotoBounds } from '../src/lib/camera.ts';
+
+test('blank borders shrink without discarding isolated notation', () => {
+  const image = { width: 100, height: 100, data: new Uint8ClampedArray(40000).fill(255) };
+  assert.equal(mathPhotoBounds(image), null);
+  image.data[(12 * 100 + 40) * 4] = 60;
+  image.data[(80 * 100 + 70) * 4 + 2] = 45;
+  assert.deepEqual(mathPhotoBounds(image), { x: 32, y: 4, w: 47, h: 85 });
+  image.data.fill(180);
+  assert.equal(mathPhotoBounds(image), null);
+});
 
 function setup(open) {
   const errors = [];

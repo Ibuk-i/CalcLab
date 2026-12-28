@@ -211,7 +211,8 @@ test('image transcription sends inline bytes, validates math and handles equatio
   ai.clearGeminiApiKey();
 });
 
-import { evaluateExpression, math } from '../src/engine/mathEngine.ts';
+import { compileNumericEvaluator, evaluateExpression, math } from '../src/engine/mathEngine.ts';
+import { evaluateBaseNExpression, formatBaseNCompact } from '../src/engine/baseNEngine.ts';
 
 async function scan(kind, parts, unit = 'unspecified') {
   ai.setGeminiApiKey(randomUUID());
@@ -225,7 +226,9 @@ test('camera transcriptions evaluate locally with angle and calculus context', a
     ['calculate', ['(15+7)/(3^2-5)'], 5.5],
     ['calculate', ['sqrt(144)+cbrt(27)'], 15],
     ['calculate', ['sin(30)+cos(60)+tan(45)'], 2, 'DEG'],
+    ['calculate', ['sin 30 + cos 60 + tan 45'], 2, 'DEG'],
     ['calculate', ['log10(1000)+ln(e^2)'], 5],
+    ['calculate', ['log_10(1000)+ln(e^2)'], 5],
     ['calculate', ['(3.6*10^-5)/(1.2*10^-3)'], 0.03],
     ['calculate', ['1/(2*pi*50*(10*10^-6))'], 1000 / Math.PI],
     ['integral', ['x^3', '0', '2'], 4],
@@ -254,25 +257,46 @@ test('camera retains equation signs, graph slots, radix and drawn matrix orienta
     [3, -2, 0],
   ]);
   await assert.rejects(scan('system', ['x*y=3', 'x+y=2']));
-  assert.deepEqual(await scan('base', ['BIN', '1010010', 'HEX']), {
+  const conversion = await scan('base', ['BIN', '1010010', 'HEX']);
+  assert.deepEqual(conversion, {
     mode: 'BASE_N',
     expression: 'b1010010',
     base: 'HEX',
   });
+  assert.equal(formatBaseNCompact(evaluateBaseNExpression(conversion.expression, conversion.base), conversion.base), '52');
   const curves = ['sin(x)', '3*sin(2*x)', 'e^(-x)', '2*x^3+2*x'];
   assert.deepEqual((await scan('graph', curves)).curves, curves);
   assert.deepEqual((await scan('graph', ['y=3*sin(2*x)+2*cos(x)'])).curves, ['3*sin(2*x)+2*cos(x)']);
   await assert.rejects(scan('graph', ['import(x)']));
   const row = await scan('matrix', ['[[1,3,6],[8,9,3],[2,3,4]]', '[[4,8,12]]']);
   assert.deepEqual(row.right, [[4, 8, 12]]);
+  assert.deepEqual(math.multiply(row.left, math.transpose(row.right)), [[100], [140], [80]]);
   const column = await scan('matrix', ['[[1,2],[3,4]]', '[[5],[6]]']);
   assert.deepEqual(math.multiply(column.left, column.right), [[17], [39]]);
   await assert.rejects(scan('matrix', ['[[1,2]]', '[[1,2,3]]']));
 });
 
+test('scanned graph functions and symbolic derivatives agree with independent samples', async () => {
+  const derivative = await scan('derivative', ['sin(x)*ln(x)']);
+  assert.equal(derivative.mode, 'SYMBOLIC');
+  const graph = await scan('graph', ['sin(x)', '3*sin(2*x)', 'e^(-x)', '2*x^3+2*x']);
+  const combined = await scan('graph', ['y=3*sin(2*x)+2*cos(x)']);
+  const curves = [...graph.curves, ...combined.curves, derivative.answer]
+    .map(expr => compileNumericEvaluator(expr, graph.unit));
+  for (const x of [0.25, 1, 1.75]) {
+    const expected = [Math.sin(x), 3*Math.sin(2*x), Math.exp(-x), 2*x**3+2*x,
+      3*Math.sin(2*x)+2*Math.cos(x), Math.cos(x)*Math.log(x)+Math.sin(x)/x];
+    curves.forEach((fn, i) => assert.ok(Math.abs(fn(x) - expected[i]) < 1e-9));
+  }
+});
+
 test('camera distinguishes symbolic calculus and rejects incorrect primitives', async () => {
-  assert.equal((await scan('derivative', ['sin(x)*ln(x)'])).mode, 'SYMBOLIC');
   assert.equal((await scan('integral', ['x^3', 'x^4/4'])).integral, true);
+  assert.equal((await scan('integral', ['x^3'])).answer, 'x^4/4');
+  const recovered = await scan('integral', ['e^(-x)+x^2+ln(x)*x^3']);
+  assert.equal(recovered.mode, 'SYMBOLIC');
+  assert.ok(Math.abs(compileNumericEvaluator(recovered.answer, 'RAD')(1) - (1/3 - 1/16 - 1/Math.E)) < 1e-9);
+  await assert.rejects(scan('integral', ['sin(x^2)']));
   assert.equal(
     (await scan('integral', ['e^(-x)+x^2+ln(x)*x^3', '-e^(-x)+x^3/3+x^4*ln(x)/4-x^4/16'])).mode,
     'SYMBOLIC',

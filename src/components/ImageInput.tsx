@@ -276,7 +276,7 @@ function ScanReview({
       title = scan.integral ? 'Indefinite integral' : 'Derivative';
       content = scan.question + ' = ' + scan.answer + (scan.integral ? ' + C' : '');
       hint = scan.integral
-        ? 'AI antiderivative checked at sample points. Radians.'
+        ? 'Antiderivative checked at sample points. Radians.'
         : 'Differentiated locally in radians.';
       target = { mode: 'CALCULATE', expression: scan.answer, unit: 'RAD' };
       action = scan.integral ? 'Insert primitive without C' : 'Insert derivative';

@@ -113,11 +113,14 @@ jobs:
           done
           adb shell input keyevent 82
           adb shell wm dismiss-keyguard
+          for scale in animator_duration_scale transition_animation_scale window_animation_scale; do
+            adb shell settings put global "$scale" 0
+          done
           adb shell settings put system screen_off_timeout 600000
           adb install release.apk
           adb install test.apk
           adb shell svc wifi enable
-          sleep 12
+          sleep 20
           adb push calclab-math.png /sdcard/Pictures/
           adb shell am broadcast -a android.intent.action.MEDIA_SCANNER_SCAN_FILE -d file:///sdcard/Pictures/calclab-math.png
           for i in {1..20}; do
@@ -149,7 +152,11 @@ jobs:
           trap 'adb shell rm -f /data/local/tmp/calclab-test-key' EXIT
           printf '%s' "$TEST_KEY" | adb shell -T 'umask 077; cat > /data/local/tmp/calclab-test-key'
           unset TEST_KEY
-          adb shell am instrument -w -e test setup com.arko.calclab.check/.ReleaseTest | tee setup.log
+          for attempt in 1 2; do
+            adb shell am instrument -w -e test setup com.arko.calclab.check/.ReleaseTest | tee setup.log
+            if ! grep -Eq 'Status: (Could not reach|unavailable)' setup.log; then break; fi
+            sleep 10
+          done
           grep -q 'PASS setup' setup.log
           touch connected
       - name: Check camera and gallery independently

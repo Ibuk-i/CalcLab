@@ -1,4 +1,4 @@
-import { startCamera } from '../lib/camera';
+import { mathPhotoBounds, startCamera } from '../lib/camera';
 import { useEffect, useRef, useState } from 'react';
 
 const button =
@@ -45,6 +45,13 @@ export function CameraDialog({ onClose, onSend }: { onClose: () => void; onSend:
       return;
     }
     ctx.drawImage(v, 0, 0, canvas.width, canvas.height);
+    const pixels = ctx.getImageData(0, 0, canvas.width, canvas.height);
+    const bounds = mathPhotoBounds(pixels);
+    if (bounds) {
+      canvas.width = bounds.w;
+      canvas.height = bounds.h;
+      ctx.putImageData(pixels, -bounds.x, -bounds.y);
+    }
     setReady(false);
     setPhoto(canvas.toDataURL('image/jpeg', 0.92));
   }
