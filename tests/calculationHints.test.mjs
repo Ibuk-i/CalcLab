@@ -109,6 +109,10 @@ test('only matching finite exact suggestions are accepted', async () => {
   }
   payload = null;
   assert.equal(await convertToExactForm('1', '1'), null);
+  assert.match((await convertToExactForm('pi^2', String(Math.PI ** 2))).exactLatex, /\\pi/);
+  assert.equal(await convertToExactForm('pi^2', '10'), null);
+  assert.equal(await convertToExactForm('pi+0.123', String(Math.PI + 0.123)), null);
+  assert.equal(await convertToExactForm('sin(pi)', '0'), null);
   assert.equal(matchesDecimal('sin(30)', '0.5', 'DEG'), true);
   assert.equal(matchesDecimal('sin(30)', '0.5', 'RAD'), false);
   assert.equal(matchesDecimal('pi/2', '1.570796327'), true);

@@ -1,5 +1,5 @@
 import { parseScan, scanPrompt, scanSchema, type Scan } from './scan.ts';
-import { matchesDecimal, safeScalarExpression } from './calculationHints.ts';
+import { matchesDecimal, safeScalarExpression, verifiedSymbolicInput } from './calculationHints.ts';
 
 const KEY_STORAGE = 'calclab_gemini_api_key';
 const MODEL_STORAGE = 'calclab_gemini_model';
@@ -365,7 +365,7 @@ export async function convertToExactForm(
     (data.note !== undefined && typeof data.note !== 'string') ||
     !matchesDecimal(data.evaluatableExpression, decimalResult, angleUnit)
   )
-    return null;
+    return verifiedSymbolicInput(expression, decimalResult);
   return {
     exactLatex: data.exactLatex,
     evaluatableExpression: data.evaluatableExpression,

@@ -111,6 +111,15 @@ export function matchesDecimal(candidate: string, decimal: string, angle?: strin
   return Math.abs(res.rawValue - expected) <= Math.min(1e-6, Math.abs(expected) * 1e-4);
 }
 
+// Preserve exact input when the model cannot supply a verified simplification.
+export function verifiedSymbolicInput(expression: string, decimal: string) {
+  const candidate = normalizeOperators(expression);
+  if (!/\b(pi|e|sqrt)\b/.test(candidate) ||
+      /[^0-9+*/^() -]/.test(candidate.replace(/\b(pi|e|sqrt)\b/g, '')) ||
+      !matchesDecimal(candidate, decimal)) return null;
+  return { exactLatex: math.parse(candidate).toTex(), evaluatableExpression: candidate };
+}
+
 export function describeOperands(
   expression: string,
   bank: Record<string, { cells: unknown }>,
