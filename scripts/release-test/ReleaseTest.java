@@ -178,9 +178,80 @@ public class ReleaseTest extends Instrumentation {
         if(!failures.isEmpty()) throw new AssertionError(failures);
     }
 
+    boolean live() {
+        return "setup".equals(args.getString("test")) || "true".equals(args.getString("live"));
+    }
+
+    void setup() throws Exception {
+        // Never pass keys as instrumentation arguments or print WebView content during live tests.
+        try (java.io.InputStream input = new ParcelFileDescriptor.AutoCloseInputStream(
+                getUiAutomation().executeShellCommand("cat /data/local/tmp/calclab-test-key"))) {
+            String key = new java.io.BufferedReader(new java.io.InputStreamReader(input)).readLine();
+            if (key == null || key.trim().isEmpty()) throw new AssertionError("Missing test credential");
+            js("document.querySelector('[aria-label=\"AI settings\"]').click()");
+            waitFor("document.querySelector('#gemini-key')","Key field",5);
+            js("(e=>{Object.getOwnPropertyDescriptor(HTMLInputElement.prototype,'value').set.call(e,"+
+                org.json.JSONObject.quote(key.trim())+");e.dispatchEvent(new Event('input',{bubbles:true}));})(document.querySelector('#gemini-key'))");
+            Thread.sleep(250);
+            tap("Save & Test");
+            waitFor("document.querySelector('dialog[open] [role=status]')?.innerText.includes('Connected')","Gemini connection",40);
+            Thread.sleep(1000);
+        }
+    }
+
+    void mode(String name) throws Exception {
+        choose("MENU");
+        String tile="Array.from(document.querySelectorAll('button span')).find(b=>b.textContent==='"+name+"' && b.closest('button').querySelector('span.absolute'))";
+        waitFor(tile,name,5);
+        js(tile+".click()");
+        Thread.sleep(400);
+    }
+
+    void liveFeature(String test) throws Exception {
+        switch(test) {
+            case "formula":
+                mode("Formulas");
+                fill("Area of rectangle using only width and height");
+                tap("Find");
+                waitFor("document.querySelectorAll('input[placeholder=\"Value or expression\"]').length===2","Rectangle variables",40);
+                fill("Area of rectangle using only width and height","4","5");
+                waitFor("document.querySelector('output')?.textContent.trim()==='20'","Area 20",5);
+                tap("Save Formula"); contains("Savedas"); tap("Use Result"); press("Enter"); contains("20");
+                return;
+            case "fix":
+                type("2+2)"); press("Enter"); tap("Fix");
+                waitFor("!Array.from(document.querySelectorAll('button')).some(b=>b.textContent.trim()==='Fix')","Fix",40);
+                press("Enter"); contains("≈4"); return;
+            case "exact":
+                type("pi^2"); press("Enter"); tap("Exact");
+                waitFor("document.querySelector('[aria-label=\"Exact form\"] .katex')","Verified exact form",40);
+                return;
+            case "phasor":
+                mode("Complex"); example("Complex"); tap("Explain");
+                waitFor("document.body.innerText.includes('Hide summary')","Phasor summary",40);
+                tap("Hide summary"); return;
+            case "equation": mode("Equation"); example("Equation"); break;
+            case "matrix": mode("Matrix"); example("Matrix"); break;
+            case "complex": mode("Complex"); example("Complex"); break;
+            case "vector": mode("Vector"); example("Vector"); break;
+            case "steps": type("(15+7)/(3^2-5)"); press("Enter"); contains("5.5"); break;
+            default: throw new AssertionError("Unexpected test");
+        }
+        tap("Steps");
+        waitFor("document.querySelector('[aria-label=\"Solution steps\"] .katex') && document.body.innerText.includes('AI-generated steps')","Rendered steps",40);
+        tap("Copy LaTeX");
+        js("document.querySelector('[aria-label=\"Close explanation\"]').click()");
+    }
+
+    void sendPhoto() throws Exception {
+        tap("Send to Gemini");
+        waitFor("document.body.innerText.replace(/\\s/g,'').includes('12+30')","Transcription 12 + 30",40);
+        if ("true".equals(js("document.body.innerText.includes('Open Calculate')"))) tap("Open Calculate");
+        press("Enter"); contains("≈42");
+    }
+
     void photo(String which) throws Exception {
-        // Offline fixture only. No credential or photo is transmitted.
-        js("localStorage.setItem('calclab_gemini_api_key',crypto.randomUUID())");
+        if (!live()) js("localStorage.setItem('calclab_gemini_api_key',crypto.randomUUID())");
         js("document.querySelector('[aria-label=\"Scan or upload math\"]').click()");
         if (which.equals("camera")) {
             tap("Camera");
@@ -190,7 +261,7 @@ public class ReleaseTest extends Instrumentation {
             waitFor("document.querySelector('img[alt=\"Review captured math\"]')?.naturalWidth","Capture",6);
             tap("Retake");
             waitFor("document.querySelector('video')?.videoWidth","Retake",10);
-            tap("Cancel");
+            if (live()) { tap("Capture"); sendPhoto(); } else tap("Cancel");
             report("Capture and retake passed");
         } else {
             waitFor("document.querySelector('input[type=file]')","Upload option",5);
@@ -211,10 +282,10 @@ public class ReleaseTest extends Instrumentation {
             waitFor("document.querySelector('img[alt=\"Math photo preview\"]')?.naturalWidth","Gallery preview",60);
             tap("Rotate left");
             tap("Rotate right");
-            tap("Discard");
-            report("Gallery preview, rotate and discard passed");
+            if (live()) sendPhoto(); else tap("Discard");
+            report("Gallery preview and rotation passed");
         }
-        js("localStorage.removeItem('calclab_gemini_api_key')");
+        if (!live()) js("localStorage.removeItem('calclab_gemini_api_key')");
     }
 
     public void onStart() {
@@ -228,6 +299,7 @@ public class ReleaseTest extends Instrumentation {
             SharedPreferences prefs=context.getSharedPreferences("calculator-v1",0);
             String test=args.getString("test");
             switch(test) {
+                case "setup": setup(); break;
                 case "stage":
                     for(int i=0;i<45 && !prefs.contains("pending");i++) Thread.sleep(1000);
                     // Let the background atomic move and preference commit finish before stopping the process.
@@ -242,13 +314,22 @@ public class ReleaseTest extends Instrumentation {
                     if(prefs.getLong("active",0)!=Long.parseLong(args.getString("version")))throw new AssertionError("Version mismatch");
                     calculator();
                     break;
-                default: photo(test);
+                case "camera": case "gallery": photo(test); break;
+                default: liveFeature(test);
             }
             out.putString("stream","PASS "+test);
             finish(Activity.RESULT_OK,out);
         } catch(Throwable t) {
-            try { report("Screen: "+js("document.body.innerText.slice(0,420)")); } catch(Exception ignored) {}
-            out.putString("stream","FAILED "+t.toString());
+            if (!live()) {
+                try { report("Screen: "+js("document.body.innerText.slice(0,420)")); } catch(Exception ignored) {}
+            } else {
+                try {
+                    for (String reason : new String[]{"Google rejected","usage limit","unavailable","could not use","Could not reach","too long","No matching","unexpected reply","No readable","try again"}) {
+                        if ("true".equals(js("document.body.innerText.includes('"+reason+"')"))) report("Status: "+reason);
+                    }
+                } catch(Exception ignored) {}
+            }
+            out.putString("stream","FAILED "+(live() && !(t instanceof AssertionError) ? t.getClass().getSimpleName() : t.toString()));
             finish(Activity.RESULT_CANCELED,out);
         }
     }
