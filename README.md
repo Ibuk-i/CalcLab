@@ -4,7 +4,9 @@
 
 ### Android updates
 
-Install **CalcLab Live** once from a successful [Android build](https://github.com/Ibuk-i/CalcLab/actions/workflows/android.yml). It runs alongside the original debug app with separate storage. Keep the original app until you have copied any saved work you need.
+Open **Install → Download APK** on the website or [download the latest signed CalcLab Live APK](https://github.com/Ibuk-i/CalcLab/releases/latest/download/CalcLab-Live.apk). No GitHub account is needed. This edition runs alongside earlier debug builds with separate storage. Keep the original app until you have copied any saved work you need.
+
+To scan a problem, configure Gemini and tap the scan icon, then Camera. Allow camera access when prompted. Upload uses Android’s file picker instead. It only gives CalcLab the photo you choose.
 
 While online, CalcLab Live checks for signed calculator files on startup and resume, at most once every 15 minutes. A downloaded update takes effect the next time the calculator starts. The current calculation is never interrupted. Offline launches use local files. If a new version fails to start, the app retries with the previous version.
 

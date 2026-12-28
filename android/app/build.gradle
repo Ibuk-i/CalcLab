@@ -14,8 +14,8 @@ android {
         applicationId "com.arko.calclab.live"
         minSdkVersion rootProject.ext.minSdkVersion
         targetSdkVersion rootProject.ext.targetSdkVersion
-        versionCode 1
-        versionName "1.0"
+        versionCode (System.getenv('CALCLAB_VERSION') ?: '1').toInteger()
+        versionName "1.0." + (System.getenv('CALCLAB_VERSION') ?: '1')
         testInstrumentationRunner "androidx.test.runner.AndroidJUnitRunner"
         aaptOptions {
              // Files and dirs to omit from the packaged assets dir, modified to accommodate modern web apps.
@@ -25,6 +25,8 @@ android {
     }
     buildTypes {
         release {
+            // Install alongside older CI debug builds, which had temporary keys.
+            applicationIdSuffix ".publicapp"
             minifyEnabled true
             proguardFiles getDefaultProguardFile('proguard-android-optimize.txt'), 'proguard-rules.pro'
         }

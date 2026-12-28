@@ -24,10 +24,14 @@ export function startCamera(player: HTMLVideoElement, onError: (message: string)
       };
       player.srcObject = stream;
       await player.play();
-    } catch {
+    } catch (error) {
       if (active) {
         stop();
-        onError('Camera unavailable. Check camera permission or upload a photo.');
+        onError(
+          error instanceof Error && error.name === 'NotAllowedError'
+            ? 'Camera permission denied. Allow Camera in app or site settings, then try again. You can also upload a photo.'
+            : 'Camera unavailable. Check camera permission or upload a photo.',
+        );
       }
     }
   }
