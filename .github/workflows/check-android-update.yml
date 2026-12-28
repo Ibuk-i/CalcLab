@@ -27,7 +27,13 @@ jobs:
           export PATH="$ANDROID_HOME/cmdline-tools/latest/bin:$ANDROID_HOME/platform-tools:$ANDROID_HOME/emulator:$PATH"
           image='system-images;android-35;google_apis;x86_64'
           sdkmanager emulator platform-tools "$image" > /dev/null
-          echo no | avdmanager create avd -n phone -k "$image" --force
+          export ANDROID_AVD_HOME="$HOME/.android/avd"
+          mkdir -p "$ANDROID_AVD_HOME"
+          echo no | avdmanager create avd -n phone -k "$image" --force --device pixel_6
+          if [ ! -f "$ANDROID_AVD_HOME/phone.ini" ]; then
+            export ANDROID_AVD_HOME="$(dirname "$(find "$HOME" -name phone.ini -print -quit)")"
+          fi
+          emulator -list-avds | grep -x phone
           emulator -avd phone -no-window -no-boot-anim -no-audio -no-snapshot -gpu swiftshader_indirect > /tmp/emulator.log 2>&1 &
           timeout 150 adb wait-for-device || { tail /tmp/emulator.log; exit 1; }
           for i in {1..120}; do
