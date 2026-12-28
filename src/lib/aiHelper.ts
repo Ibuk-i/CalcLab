@@ -79,21 +79,55 @@ async function requestJson(
   let response: Response;
   let body: string;
   try {
-    response = await fetch(
-      `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model.trim())}:generateContent`,
-      {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json', 'x-goog-api-key': key.trim() },
-        signal: signal ? AbortSignal.any([signal, timeout]) : timeout,
-        body: JSON.stringify({
-          systemInstruction: { parts: [{ text: systemPrompt }] },
-          contents: [
-            { role: 'user', parts: [{ text: userPrompt }, ...(inlineData ? [{ inlineData }] : [])] },
-          ],
-          generationConfig: { responseMimeType: 'application/json', responseJsonSchema: schema },
-        }),
-      },
-    );
+    const requestSignal = signal ? AbortSignal.any([signal, timeout]) : timeout;
+    const send = () =>
+      fetch(
+        `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model.trim())}:generateContent`,
+        {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json', 'x-goog-api-key': key.trim() },
+          signal: requestSignal,
+          body: JSON.stringify({
+            systemInstruction: { parts: [{ text: systemPrompt }] },
+            contents: [
+              { role: 'user', parts: [{ text: userPrompt }, ...(inlineData ? [{ inlineData }] : [])] },
+            ],
+            generationConfig: { responseMimeType: 'application/json', responseJsonSchema: schema },
+          }),
+        },
+      );
+    response = await send();
+    // Retry a temporary service failure once within the original timeout.
+    // Never replay requests on a quota error or an ambiguous network failure.
+    if (response.status === 503) {
+      const retryAfter = response.headers.get('Retry-After');
+      const pause =
+        retryAfter === null
+          ? 1500
+          : /^\d+$/.test(retryAfter)
+            ? Number(retryAfter) * 1000
+            : Date.parse(retryAfter) - Date.now();
+      if (Number.isFinite(pause) && pause <= 5000) {
+        await response.text();
+        requestSignal.throwIfAborted();
+        await new Promise<void>((resolve, reject) => {
+          const timer = setTimeout(
+            () => {
+              requestSignal.removeEventListener('abort', cancel);
+              resolve();
+            },
+            Math.max(0, pause),
+          );
+          function cancel() {
+            clearTimeout(timer);
+            reject(requestSignal.reason);
+          }
+          requestSignal.addEventListener('abort', cancel, { once: true });
+        });
+        requestSignal.throwIfAborted();
+        response = await send();
+      }
+    }
     body = await response.text();
   } catch {
     if (timeout.aborted) throw new Error('Gemini took too long to reply. Please try again.');

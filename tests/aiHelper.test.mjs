@@ -94,6 +94,39 @@ test('friendly errors do not echo provider diagnostics', async () => {
   await assert.rejects(ask, /internet/);
 });
 
+test('temporary Gemini failures retry once and respect cancellation, rate limits and long waits', async () => {
+  let attempts = 0;
+  const unavailable = () => new Response('', { status: 503, headers: { 'Retry-After': '0' } });
+  reply = () =>
+    ++attempts === 1
+      ? unavailable()
+      : Response.json({ candidates: [{ content: { parts: [{ text: '{"ok":true}' }] } }] });
+  assert.equal(await ai.testGeminiApiKey(randomUUID()), true);
+  assert.equal(attempts, 2);
+  for (const [status, wait, limit] of [
+    [503, '0', 2],
+    [503, '60', 1],
+    [429, '0', 1],
+  ]) {
+    attempts = 0;
+    reply = () => {
+      attempts++;
+      return new Response('', { status, headers: { 'Retry-After': wait } });
+    };
+    await assert.rejects(ai.testGeminiApiKey(randomUUID()));
+    assert.equal(attempts, limit);
+  }
+  const abort = new AbortController();
+  attempts = 0;
+  reply = () => {
+    attempts++;
+    setTimeout(() => abort.abort(), 10);
+    return new Response('', { status: 503 });
+  };
+  await assert.rejects(ai.testGeminiApiKey(randomUUID(), undefined, abort.signal));
+  assert.equal(attempts, 1);
+});
+
 test('formula schema and response validation', async () => {
   ai.setGeminiApiKey(randomUUID());
   const formula = {
