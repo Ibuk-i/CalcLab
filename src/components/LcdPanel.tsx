@@ -1,3 +1,4 @@
+import type { Scan } from '../lib/scan';
 import { dmsLatex, factorLatex } from '../engine/resultFormats';
 import React, { useMemo, useRef, useState } from 'react';
 import { ChevronDown, ChevronUp, History, Pencil, Trash2, Check, X, LineChart } from 'lucide-react';
@@ -27,6 +28,7 @@ interface LcdPanelProps {
   history: HistoryEntry[];
   historyOpen: boolean;
   onToggleHistory: () => void;
+  onScan: (scan: Scan) => void;
   onSelectHistory: (expr: string) => void;
   onSelectResult?: (value: string) => void;
   onUpdateHistoryLabel: (id: string, label: string) => void;
@@ -77,6 +79,7 @@ export const LcdPanel: React.FC<LcdPanelProps> = ({
   history,
   historyOpen,
   onToggleHistory,
+  onScan,
   onSelectHistory,
   onSelectResult,
   onUpdateHistoryLabel,
@@ -482,7 +485,7 @@ export const LcdPanel: React.FC<LcdPanelProps> = ({
               dangerouslySetInnerHTML={{ __html: inputHtml }}
             />
           </div>
-          {mode === 'CALCULATE' && <ImageInput expression={expression} onInsert={onSelectHistory} />}
+          {mode === 'CALCULATE' && <ImageInput expression={expression} onInsert={onSelectHistory} onScan={onScan} />}
           </div>
 
           {/* Dimmed Live As-You-Type Preview (directly under the KaTeX input line) */}

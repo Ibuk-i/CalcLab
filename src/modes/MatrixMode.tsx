@@ -34,6 +34,7 @@ import { math } from '../engine/mathEngine';
 import type { AngleUnit } from '../engine/types';
 
 interface MatrixPanelProps {
+  scan?: { left: number[][]; right: number[][] };
   isComplexMode: boolean;
   angleUnit: AngleUnit;
   bridgeRef?: React.MutableRefObject<ModeBridgeHandlers>;
@@ -128,6 +129,7 @@ function loadMatAns(storageKey: string): StoredMatrix | null {
 }
 
 export const MatrixPanel: React.FC<MatrixPanelProps> = ({
+  scan,
   isComplexMode,
   angleUnit,
   bridgeRef,
@@ -136,9 +138,15 @@ export const MatrixPanel: React.FC<MatrixPanelProps> = ({
   const bankKey = isComplexMode ? 'fx991ex_pwa_cmatrix_bank_v1' : 'fx991ex_pwa_matrix_bank_v1';
   const ansKey = isComplexMode ? 'fx991ex_pwa_cmatrix_ans_v1' : 'fx991ex_pwa_matrix_ans_v1';
 
-  const [bank, setBank] = useState<MatrixBank>(() => loadBank(bankKey));
+  const [bank, setBank] = useState<MatrixBank>(() => {
+    if (!scan) return loadBank(bankKey);
+    const stored = (a: number[][]) => ({
+      rows: a.length, cols: a[0].length, cells: a.map(row => row.map(String)),
+    });
+    return { ...getDefaultBank(), MatA: stored(scan.left), MatB: stored(scan.right) };
+  });
   const [matAns, setMatAns] = useState<StoredMatrix | null>(() => loadMatAns(ansKey));
-  const [view, setView] = useState<MatrixView>('DEFINE');
+  const [view, setView] = useState<MatrixView>(scan ? 'CALC' : 'DEFINE');
 
   // Define wizard state (exact fx-991EX flow: pick MatA-D -> rows 1-4 -> cols 1-4 -> Editor)
   const [defineSlot, setDefineSlot] = useState<MatrixSlot | null>(null);
@@ -150,7 +158,7 @@ export const MatrixPanel: React.FC<MatrixPanelProps> = ({
   const cellRefs = useRef<(HTMLInputElement | null)[][]>([]);
 
   // Calculation screen state
-  const [expr, setExpr] = useState<string>('');
+  const [expr, setExpr] = useState<string>(scan ? 'MatA×MatB' : '');
   const [lastExprLabel, setLastExprLabel] = useState<string>('');
   const [derivation, setDerivation] = useState({expression:'', angleUnit});
   const calculationMode = isComplexMode ? 'COMPLEX_MATRIX' : 'MATRIX';
@@ -169,11 +177,11 @@ export const MatrixPanel: React.FC<MatrixPanelProps> = ({
   // Persist bank & MatAns
   useEffect(() => {
     try {
-      localStorage.setItem(bankKey, JSON.stringify(bank));
+      if (!scan) localStorage.setItem(bankKey, JSON.stringify(bank));
     } catch {
       // ignore storage errors
     }
-  }, [bank, bankKey]);
+  }, [bank, bankKey, scan]);
 
   useEffect(() => {
     try {
@@ -598,6 +606,7 @@ export const MatrixPanel: React.FC<MatrixPanelProps> = ({
 
   return (
     <div className="space-y-2 text-xs font-mono">
+      {scan && <p className="text-lab-soft">Temporary scan · Matrix edits last until you leave this mode.</p>}
       {/* Top Mode Navigation Bar (Casio fx-991EX workflow tabs) */}
       <div className="flex items-center justify-between gap-1 pb-1 border-b border-lab-deep/50">
         <div className="flex items-center gap-1 flex-wrap">

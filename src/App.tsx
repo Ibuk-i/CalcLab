@@ -1,3 +1,4 @@
+import type { Scan } from './lib/scan';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Moon, Sun } from 'lucide-react';
 import { AiSettingsButton } from './components/AiSettingsModal';
@@ -108,7 +109,12 @@ export function App() {
     }
     return 'light';
   });
-  const [mode, setMode] = useState<CalcMode>('CALCULATE');
+  const [mode, changeMode] = useState<CalcMode>('CALCULATE');
+  const [scan, setScan] = useState<Scan | null>(null);
+  const setMode = useCallback((next: CalcMode) => {
+    setScan(null);
+    changeMode(next);
+  }, []);
   const [shiftActive, setShiftActive] = useState(false);
   const [alphaActive, setAlphaActive] = useState(false);
   const powerDialog = useRef<HTMLDialogElement>(null);
@@ -150,6 +156,15 @@ export function App() {
     try {
       const s = localStorage.getItem(FUNC_STORAGE_KEY);
       const value = s && JSON.parse(s).hxExpr;
+      if (typeof value === 'string') return value;
+    } catch { /* ignore */ }
+    return '';
+  });
+
+  const [kxExpr, setKxExpr] = useState<string>(() => {
+    try {
+      const s = localStorage.getItem(FUNC_STORAGE_KEY);
+      const value = s && JSON.parse(s).kxExpr;
       if (typeof value === 'string') return value;
     } catch { /* ignore */ }
     return '';
@@ -229,9 +244,9 @@ export function App() {
 
   useEffect(() => {
     try {
-      localStorage.setItem(FUNC_STORAGE_KEY, JSON.stringify({ fxExpr, gxExpr, hxExpr }));
+      localStorage.setItem(FUNC_STORAGE_KEY, JSON.stringify({ fxExpr, gxExpr, hxExpr, kxExpr }));
     } catch { /* ignore */ }
-  }, [fxExpr, gxExpr, hxExpr]);
+  }, [fxExpr, gxExpr, hxExpr, kxExpr]);
 
   const isExpressionMode = mode === 'CALCULATE' || mode === 'COMPLEX';
 
@@ -247,9 +262,9 @@ export function App() {
     if (!fxExpr.trim()) setFxExpr(expression);
     else if (!gxExpr.trim()) setGxExpr(expression);
     else if (!hxExpr.trim()) setHxExpr(expression);
-    else setHxExpr(expression);
+    else setKxExpr(expression);
     setMode('GRAPH');
-  }, [expression, fxExpr, gxExpr, hxExpr]);
+  }, [expression, fxExpr, gxExpr, hxExpr, setMode]);
 
   const livePreview = useMemo(() => {
     if (!isExpressionMode || !expression.trim()) return null;
@@ -668,7 +683,7 @@ export function App() {
 
     window.addEventListener('keydown', onKeyDown);
     return () => window.removeEventListener('keydown', onKeyDown);
-  }, [menuOpen, isExpressionMode, handleAction, insertToken]);
+  }, [menuOpen, isExpressionMode, handleAction, insertToken, setMode]);
 
   const replaceExpression = (value: string) => {
     activeInput.clearActiveInput();
@@ -685,10 +700,28 @@ export function App() {
     replaceExpression(value);
   };
 
+  const openScan = (value: Scan) => {
+    if (value.mode === 'SYMBOLIC') return;
+    activeInput.clearActiveInput();
+    if ('unit' in value && value.unit) setAngleUnit(value.unit);
+    if (value.mode === 'GRAPH') {
+      const [f, g = '', h = '', k = ''] = value.curves;
+      setFxExpr(f);
+      setGxExpr(g);
+      setHxExpr(h);
+      setKxExpr(k);
+    } else if (value.mode === 'CALCULATE' || value.mode === 'COMPLEX') {
+      replaceExpression(value.expression);
+    }
+    setScan(value);
+    changeMode(value.mode);
+  };
+
   const renderModePanel = () => {
     if (mode === 'BASE_N') {
       return (
         <BaseNPanel
+          scan={scan?.mode === 'BASE_N' ? scan : undefined}
           bridgeRef={modeBridgeRef}
           onOpenOptn={() => setOptnOpen(true)}
         />
@@ -697,7 +730,8 @@ export function App() {
     if (mode === 'MATRIX') {
       return (
         <MatrixPanel
-          key="MATRIX"
+          scan={scan?.mode === 'MATRIX' ? scan : undefined}
+          key={scan?.mode === 'MATRIX' ? 'SCAN_MATRIX' : 'MATRIX'}
           isComplexMode={false}
           angleUnit={angleUnit}
           bridgeRef={modeBridgeRef}
@@ -725,7 +759,7 @@ export function App() {
         />
       );
     }
-    if (mode === 'EQUATION') return <EquationPanel angleUnit={angleUnit} />;
+    if (mode === 'EQUATION') return <EquationPanel scan={scan?.mode === 'EQUATION' ? scan : undefined} angleUnit={angleUnit} />;
     if (mode === 'FORMULAS') {
       return (
         <FormulasPanel
@@ -774,6 +808,8 @@ export function App() {
           fxExpr={fxExpr}
           gxExpr={gxExpr}
           hxExpr={hxExpr}
+          kxExpr={kxExpr}
+          onChangeKx={setKxExpr}
           onChangeFx={setFxExpr}
           onChangeGx={setGxExpr}
           onChangeHx={setHxExpr}
@@ -866,6 +902,7 @@ export function App() {
             history={history}
             historyOpen={historyOpen}
             onToggleHistory={() => setHistoryOpen((o) => !o)}
+            onScan={openScan}
             onSelectHistory={loadCalculationValue}
             onSelectResult={loadCalculationValue}
             onUpdateHistoryLabel={(id, label) =>

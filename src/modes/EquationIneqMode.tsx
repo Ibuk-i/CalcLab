@@ -11,15 +11,15 @@ import type { AngleUnit } from '../engine/types';
 /*                               Equation Panel                               */
 /* -------------------------------------------------------------------------- */
 
-export const EquationPanel: React.FC<{ angleUnit: AngleUnit }> = ({ angleUnit }) => {
-  const [tab, setTab] = useState<'SIMUL' | 'POLY'>('SIMUL');
-  const [unknowns, setUnknowns] = useState(2);
-  const [simulGrid, setSimulGrid] = useState<string[][]>([
+export const EquationPanel: React.FC<{ angleUnit: AngleUnit; scan?: { rows?: number[][]; coefficients?: number[] } }> = ({ angleUnit, scan }) => {
+  const [tab, setTab] = useState<'SIMUL' | 'POLY'>(scan?.coefficients ? 'POLY' : 'SIMUL');
+  const [unknowns, setUnknowns] = useState(scan?.rows?.length ?? 2);
+  const [simulGrid, setSimulGrid] = useState<string[][]>(scan?.rows?.map(row => row.map(String)) ?? [
     ['', '', ''],
     ['', '', ''],
   ]);
-  const [polyDeg, setPolyDeg] = useState(2);
-  const [polyCoeffs, setPolyCoeffs] = useState<string[]>(['', '', '', '', '']);
+  const [polyDeg, setPolyDeg] = useState(scan?.coefficients ? scan.coefficients.length - 1 : 2);
+  const [polyCoeffs, setPolyCoeffs] = useState<string[]>(Array.from({ length: 5 }, (_, i) => String(scan?.coefficients?.[i] ?? '')));
   const [simulRes, setSimulRes] = useState<string[] | null>(null);
   const [polyRes, setPolyRes] = useState<{ rect: string; polar: string; isComplex: boolean }[] | null>(null);
   const [error, setError] = useState<string | null>(null);

@@ -11,6 +11,7 @@ import type { ModeBridgeHandlers } from '../engine/matrixVectorEngine';
 import type { BaseType } from '../engine/types';
 
 interface BaseNPanelProps {
+  scan?: { base: BaseType; expression: string };
   bridgeRef?: React.MutableRefObject<ModeBridgeHandlers>;
   onOpenOptn?: () => void;
 }
@@ -40,9 +41,9 @@ const PREFIX_QUICK = [
   { label: 'o', token: 'o', title: 'Octal prefix' },
 ] as const;
 
-export const BaseNPanel: React.FC<BaseNPanelProps> = ({ bridgeRef, onOpenOptn }) => {
-  const [activeBase, setActiveBase] = useState<BaseType>('DEC');
-  const [expr, setExpr] = useState<string>('');
+export const BaseNPanel: React.FC<BaseNPanelProps> = ({ bridgeRef, onOpenOptn, scan }) => {
+  const [activeBase, setActiveBase] = useState<BaseType>(scan?.base ?? 'DEC');
+  const [expr, setExpr] = useState<string>(scan?.expression ?? '');
   const [result, setResult] = useState<number | null>(null);
   const [lastExprLabel, setLastExprLabel] = useState<string>('');
   const [error, setError] = useState<string | null>(null);

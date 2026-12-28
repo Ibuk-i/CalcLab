@@ -177,3 +177,72 @@ test('image transcription sends inline bytes, validates math and handles equatio
   }
   ai.clearGeminiApiKey();
 });
+
+import { evaluateExpression, math } from '../src/engine/mathEngine.ts';
+
+async function scan(kind, parts, unit = 'unspecified') {
+  ai.setGeminiApiKey(randomUUID());
+  answer({ kind, parts, unit });
+  return (await ai.extractExpressionFromImage('YQ==', 'image/png')).scan;
+}
+
+test('camera transcriptions evaluate locally with angle and calculus context', async () => {
+  for (const [kind, parts, expected, unit] of [
+    ['calculate', ['159*136'], 21624],
+    ['calculate', ['(15+7)/(3^2-5)'], 5.5],
+    ['calculate', ['sqrt(144)+cbrt(27)'], 15],
+    ['calculate', ['sin(30)+cos(60)+tan(45)'], 2, 'DEG'],
+    ['calculate', ['log10(1000)+ln(e^2)'], 5],
+    ['calculate', ['(3.6*10^-5)/(1.2*10^-3)'], 0.03],
+    ['calculate', ['1/(2*pi*50*(10*10^-6))'], 1000 / Math.PI],
+    ['integral', ['x^3', '0', '2'], 4],
+    ['integral', ['sin(x)', '0', 'pi'], 2],
+    ['derivative', ['x^3+2*x', '3'], 29],
+    ['complex', ['(4+8i)*(8-2i)'], math.complex(48, 56)],
+    ['complex', ['(3+4i)/(2-i)'], math.complex(0.4, 2.2)],
+    [
+      'complex',
+      ['phasor(12,30)+phasor(8,-45)'],
+      math.complex(6 * Math.sqrt(3) + 4 * Math.sqrt(2), 6 - 4 * Math.sqrt(2)),
+      'DEG',
+    ],
+  ]) {
+    const s = await scan(kind, parts, unit);
+    assert.equal(s.mode, kind === 'complex' ? 'COMPLEX' : 'CALCULATE');
+    const result = evaluateExpression(s.expression, s.unit ?? 'DEG', s.mode);
+    assert.ok(math.abs(math.subtract(result.rawValue, expected)) < 1e-10, s.expression);
+  }
+});
+
+test('camera retains equation signs, graph slots, radix and drawn matrix orientation', async () => {
+  assert.deepEqual((await scan('polynomial', ['2x^2-7x+3=0'])).coefficients, [2, -7, 3]);
+  assert.deepEqual((await scan('system', ['2x+3y=13', '3x-2y=0'])).rows, [
+    [2, 3, 13],
+    [3, -2, 0],
+  ]);
+  await assert.rejects(scan('system', ['x*y=3', 'x+y=2']));
+  assert.deepEqual(await scan('base', ['BIN', '1010010', 'HEX']), {
+    mode: 'BASE_N',
+    expression: 'b1010010',
+    base: 'HEX',
+  });
+  const curves = ['sin(x)', '3*sin(2*x)', 'e^(-x)', '2*x^3+2*x'];
+  assert.deepEqual((await scan('graph', curves)).curves, curves);
+  assert.deepEqual((await scan('graph', ['y=3*sin(2*x)+2*cos(x)'])).curves, ['3*sin(2*x)+2*cos(x)']);
+  await assert.rejects(scan('graph', ['import(x)']));
+  const row = await scan('matrix', ['[[1,3,6],[8,9,3],[2,3,4]]', '[[4,8,12]]']);
+  assert.deepEqual(row.right, [[4, 8, 12]]);
+  const column = await scan('matrix', ['[[1,2],[3,4]]', '[[5],[6]]']);
+  assert.deepEqual(math.multiply(column.left, column.right), [[17], [39]]);
+  await assert.rejects(scan('matrix', ['[[1,2]]', '[[1,2,3]]']));
+});
+
+test('camera distinguishes symbolic calculus and rejects incorrect primitives', async () => {
+  assert.equal((await scan('derivative', ['sin(x)*ln(x)'])).mode, 'SYMBOLIC');
+  assert.equal((await scan('integral', ['x^3', 'x^4/4'])).integral, true);
+  assert.equal(
+    (await scan('integral', ['e^(-x)+x^2+ln(x)*x^3', '-e^(-x)+x^3/3+x^4*ln(x)/4-x^4/16'])).mode,
+    'SYMBOLIC',
+  );
+  await assert.rejects(scan('integral', ['x^3', 'x^4']));
+});

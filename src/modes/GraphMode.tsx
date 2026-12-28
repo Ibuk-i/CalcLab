@@ -29,13 +29,15 @@ interface GraphPanelProps {
   onChangeFx: (v: string) => void;
   onChangeGx: (v: string) => void;
   hxExpr?: string;
+  kxExpr?: string;
+  onChangeKx?: (v: string) => void;
   onChangeHx?: (v: string) => void;
   angleUnit: AngleUnit;
   scope?: VariableScope;
   formulas?: CustomFormula[];
 }
 
-const CURVE_KEYS: CurveKey[] = ['f', 'g', 'h'];
+const CURVE_KEYS: CurveKey[] = ['f', 'g', 'h', 'k'];
 const FEATURE_COLORS: Record<FeaturePoint['kind'], string> = {
   ROOT: 'var(--cl-shift-on-dark)',
   YINT: 'var(--cl-memory-on-dark)',
@@ -58,14 +60,16 @@ export const GraphPanel: React.FC<GraphPanelProps> = ({
   onChangeFx,
   onChangeGx,
   hxExpr = '',
+  kxExpr = '',
+  onChangeKx = () => {},
   onChangeHx = () => {},
   angleUnit,
   scope = {},
   formulas = [],
 }) => {
   const [manualView, setManualView] = useState<GraphView | null>(null);
-  const autoView = useMemo(() => initialGraphView([fxExpr, gxExpr, hxExpr], angleUnit),
-    [fxExpr, gxExpr, hxExpr, angleUnit]);
+  const autoView = useMemo(() => initialGraphView([fxExpr, gxExpr, hxExpr, kxExpr], angleUnit),
+    [fxExpr, gxExpr, hxExpr, kxExpr, angleUnit]);
   const view = manualView ?? autoView;
   const [size, setSize] = useState({ w: 360, h: 200 });
   const [trace, setTrace] = useState<TracePoint | null>(null);
@@ -103,11 +107,12 @@ export const GraphPanel: React.FC<GraphPanelProps> = ({
     return () => observer.disconnect();
   }, []);
 
-  const values: Record<CurveKey, string> = { f: fxExpr, g: gxExpr, h: hxExpr };
+  const values: Record<CurveKey, string> = { f: fxExpr, g: gxExpr, h: hxExpr, k: kxExpr };
   const setters: Record<CurveKey, (v: string) => void> = {
     f: onChangeFx,
     g: onChangeGx,
     h: onChangeHx,
+    k: onChangeKx,
   };
 
   const curves = useMemo(
@@ -116,7 +121,7 @@ export const GraphPanel: React.FC<GraphPanelProps> = ({
         compileGraphCurve(key, values[key], angleUnit, scope, formulas)
       ).filter((c): c is GraphCurve => c !== null),
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    [fxExpr, gxExpr, hxExpr, angleUnit, scope, formulas]
+    [fxExpr, gxExpr, hxExpr, kxExpr, angleUnit, scope, formulas]
   );
   useEffect(() => {
     curvesRef.current = curves;
@@ -267,7 +272,7 @@ export const GraphPanel: React.FC<GraphPanelProps> = ({
 
   return (
     <div className="space-y-2 text-xs font-mono">
-      {/* 1–3 function inputs, distinct colors */}
+      {/* 1–4 function inputs, distinct colors */}
       <div className="space-y-1">
         {CURVE_KEYS.map((key) => (
           <div key={key} className="flex items-center gap-1">
@@ -471,7 +476,7 @@ export const GraphPanel: React.FC<GraphPanelProps> = ({
         <span className="font-semibold text-lab-soft truncate">
           {selectedPt ? selectedPt.label : traceText ?? 'Hover or touch graph to trace'}
         </span>
-        <span className="text-lab-muted shrink-0">{curves.length}/3 active</span>
+        <span className="text-lab-muted shrink-0">{curves.length}/4 active</span>
       </div>
 
       {/* Automatic detection pills */}

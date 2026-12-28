@@ -22,7 +22,7 @@ export function initialGraphView(expressions: string[], unit: AngleUnit): GraphV
   return { xMin: -span, xMax: span, yMin: -1.5, yMax: 1.5 };
 }
 
-export type CurveKey = 'f' | 'g' | 'h';
+export type CurveKey = 'f' | 'g' | 'h' | 'k';
 
 export interface GraphCurve {
   key: CurveKey;
@@ -59,6 +59,7 @@ export const CURVE_COLORS: Record<CurveKey, string> = {
   f: '#34d399',
   g: '#38bdf8',
   h: '#c084fc',
+  k: '#fb923c',
 };
 
 export function toSvgX(x: number, view: GraphView, width: number): number {

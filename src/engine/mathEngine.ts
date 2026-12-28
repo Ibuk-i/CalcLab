@@ -412,7 +412,7 @@ function preprocessCalculus(
       const a = Number(math.evaluate(prep(aStr), scope));
       const b = Number(math.evaluate(prep(bStr), scope));
       const compiled = math.compile(prep(fnExpr));
-      const n = 200; // Simpson's rule even intervals
+      const n = 512; // Simpson's rule even intervals
       const h = (b - a) / n;
       let sum = 0;
       for (let i = 0; i <= n; i++) {
@@ -455,9 +455,18 @@ function preprocessCalculus(
       const scope = buildScope(angleUnit, extraScope, formulas);
       const x0 = Number(math.evaluate(prep(x0Str), scope));
       const compiled = math.compile(prep(fnExpr));
-      const h = 1e-6;
+      // Avoid subtracting almost equal values for smooth functions. Keep the
+      // smaller spacing near singularities or for rapidly changing functions.
       const f = (t: number) => Number(compiled.evaluate({ ...scope, [varName]: t }));
-      const val = (8 * (f(x0 + h) - f(x0 - h)) - (f(x0 + 2 * h) - f(x0 - 2 * h))) / (12 * h);
+      const slope = (h: number) => (8 * (f(x0 + h) - f(x0 - h)) - (f(x0 + 2 * h) - f(x0 - 2 * h))) / (12 * h);
+      const fine = slope(1e-6);
+      let val = fine;
+      if (Math.abs(fine) > 1e-6) {
+        try {
+          const wide = slope(1e-4);
+          if (Math.abs(wide - fine) < 1e-9 * Math.abs(fine)) val = wide;
+        } catch { /* wider stencil crosses a domain boundary */ }
+      }
       out = out.slice(0, idx) + `(${val})` + out.slice(end);
       idx = out.indexOf(pat);
     }
