@@ -52,10 +52,18 @@ jobs:
           prefs() {
             adb shell run-as "$app" cat shared_prefs/calculator-v1.xml 2>/dev/null || true
           }
-          launch
-          for i in {1..60}; do
-            if prefs | grep -q pending; then break; fi
+          adb shell svc wifi enable
+          for i in {1..20}; do
+            if adb shell ping -c 1 -W 1 ibuk-i.github.io | grep 'PING'; then break; fi
             sleep 2
+          done
+          for attempt in 1 2 3; do
+            launch
+            for i in {1..15}; do
+              if prefs | grep -q pending; then break 2; fi
+              sleep 2
+            done
+            adb shell am force-stop "$app"
           done
           prefs
           prefs | grep -q pending
