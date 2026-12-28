@@ -272,6 +272,9 @@ public class ReleaseTest extends Instrumentation {
             waitFor("document.querySelector('video')?.videoWidth","Retake",10);
             if (live()) { Thread.sleep(1500); tap("Capture"); sendPhoto(); } else tap("Cancel");
             report("Capture and retake passed");
+        } else if ("true".equals(js("Array.from(document.querySelectorAll('button')).some(b=>b.textContent.trim()==='Upload')"))) {
+            tap("Upload");
+            report("Waiting for native Android picker");
         } else {
             waitFor("document.querySelector('input[type=file]')","Upload option",5);
             js("document.addEventListener('change',e=>{const f=e.target.files?.[0];if(f){window.qaFile=[f.size,f.type==='image/png'];"+
@@ -289,6 +292,8 @@ public class ReleaseTest extends Instrumentation {
                 Thread.sleep(100);
             }
             report("Waiting for Android picker");
+        }
+        if (which.equals("gallery")) {
             waitFor("document.querySelector('img[alt=\"Math photo preview\"]')?.naturalWidth","Gallery preview",95);
             tap("Rotate left");
             tap("Rotate right");
@@ -343,7 +348,7 @@ public class ReleaseTest extends Instrumentation {
                 try { report("Screen: "+js("document.body.innerText.slice(0,420)")); } catch(Exception ignored) {}
             } else {
                 try {
-                    for (String reason : new String[]{"Choose a JPEG","Could not open","Could not prepare","Could not verify","unreadable data","empty response","no result","proposed","usable correction","changed a number","still gives","No readable","closer photo","key first","permission denied","Syntax ERROR","Connected","Reading photo"}) {
+                    for (String reason : new String[]{"No preview available","Choose a JPEG","Could not open","Could not prepare","Could not verify","unreadable data","empty response","no result","proposed","usable correction","changed a number","still gives","No readable","closer photo","key first","permission denied","Syntax ERROR","Connected","Reading photo"}) {
                         if ("true".equals(js("document.body.innerText.includes('"+reason+"')"))) report("Status: "+reason);
                     }
                     report("Alert present: "+js("!!document.querySelector('[role=alert]')"));

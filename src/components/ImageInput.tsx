@@ -1,10 +1,14 @@
 import type { Scan } from '../lib/scan';
+import { Capacitor, registerPlugin } from '@capacitor/core';
 import { useCallback, useContext, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { CameraDialog } from './CameraDialog';
 import { Camera, ImagePlus, LoaderCircle } from 'lucide-react';
 import { extractExpressionFromImage, hasAiConfigured } from '../lib/aiHelper';
 import { OpenAiSettings } from '../lib/aiSettingsContext';
 import { useAiRequest } from '../hooks/useAiRequest';
+
+const gallery = registerPlugin<{ pick(): Promise<{ uri?: string }> }>('CalcLabGallery');
+const nativeGallery = Capacitor.getPlatform() === 'android' && Capacitor.isPluginAvailable('CalcLabGallery');
 
 function readImage(file: File) {
   if (file.size > 13 * 1024 * 1024) throw new Error('Choose a smaller photo (up to 13 MB).');
@@ -32,6 +36,8 @@ export function ImageInput({
   const [preview, setPreview] = useState<File | null>(null);
   const [pendingPhoto, setPendingPhoto] = useState<File | null>(null);
   const [camera, setCamera] = useState(false);
+  const [picking, setPicking] = useState(false);
+  const [pickerError, setPickerError] = useState('');
   const closeCamera = useCallback(() => setCamera(false), []);
   const [review, setReview] = useState<{ expression: string; note?: string } | null>(null);
   const [scan, setScan] = useState<Scan | null>(null);
@@ -48,6 +54,33 @@ export function ImageInput({
       setReview((r) => (r?.expression === expression ? r : null));
     }
   }, [expression, cancel, closeCamera]);
+  function previewFile(file: File) {
+    setMenu(false);
+    setScan(null);
+    setReview(null);
+    setPendingPhoto(null);
+    cancel();
+    setPreview(file);
+  }
+  async function pickNativePhoto() {
+    setPicking(true);
+    setPickerError('');
+    try {
+      const { uri } = await gallery.pick();
+      if (!uri) return;
+      if (!uri.startsWith('content://')) throw new Error();
+      // Capacitor reads this local URI through Android's ContentResolver.
+      const response = await fetch(Capacitor.convertFileSrc(uri));
+      if (!response.ok) throw new Error();
+      const blob = await response.blob();
+      if (!blob.size) throw new Error();
+      previewFile(new File([blob], 'gallery-photo', { type: blob.type }));
+    } catch {
+      setPickerError('Could not open that photo. Choose another image or use Camera.');
+    } finally {
+      setPicking(false);
+    }
+  }
   function upload(file: File) {
     setPendingPhoto(file);
     closeCamera();
@@ -84,6 +117,7 @@ export function ImageInput({
         aria-expanded={menu}
         onClick={() => {
           if (!hasAiConfigured()) return settings();
+          setPickerError('');
           setPreview(null);
           setScan(null);
           setMenu(!menu);
@@ -100,8 +134,14 @@ export function ImageInput({
               Camera
             </button>
           )}
+          {nativeGallery && (
+            <button type="button" className={action} disabled={picking} onClick={pickNativePhoto}>
+              <ImagePlus size={13} />{picking ? 'Opening…' : 'Upload'}
+            </button>
+          )}
+          {pickerError && <span role="alert">{pickerError}</span>}
           {['Camera', 'Upload'].map((label, i) =>
-            !i && supportsPreview ? null : (
+            (i ? nativeGallery : supportsPreview) ? null : (
               <label key={label} className={action + ' focus-within:ring-1'}>
                 {i ? <ImagePlus size={13} /> : <Camera size={13} />}
                 {label}
@@ -113,14 +153,7 @@ export function ImageInput({
                   onChange={(e) => {
                     const file = e.currentTarget.files?.[0];
                     e.currentTarget.value = '';
-                    if (file) {
-                      setMenu(false);
-                      setScan(null);
-                      setReview(null);
-                      setPendingPhoto(null);
-                      cancel();
-                      setPreview(file);
-                    }
+                    if (file) previewFile(file);
                   }}
                 />
               </label>
