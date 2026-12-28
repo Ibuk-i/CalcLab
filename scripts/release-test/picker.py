@@ -1,0 +1,35 @@
+import subprocess as sp
+import sys
+import time
+import re
+import xml.etree.ElementTree as ET
+
+def adb(*args):
+    return sp.check_output(["adb", "shell", *args], text=True, timeout=12)
+
+for attempt in range(12):
+    time.sleep(2)
+    try:
+        adb("uiautomator","dump","/sdcard/qa.xml")
+        root = ET.fromstring(adb("cat","/sdcard/qa.xml"))
+    except (ET.ParseError, sp.SubprocessError):
+        continue
+    targets = []
+    for node in root.iter("node"):
+        attrs = node.attrib
+        rid = attrs.get("resource-id","")
+        text = attrs.get("text","") + attrs.get("content-desc","")
+        if sys.argv[1] == "camera":
+            if "permission_allow_foreground_only_button" in rid:
+                targets.append(node)
+        elif "calclab-math" in text.lower() or rid.endswith(("/icon_thumb","/photo_thumbnail","/thumbnail")):
+            targets.append(node)
+    if not targets:
+        print("Picker",sorted({n.get("resource-id","") for n in root.iter("node")})[:40])
+        continue
+    x,y,r,b = map(int,re.findall(r"\d+",targets[0].get("bounds")))
+    adb("input","tap",str((x+r)//2),str((y+b)//2))
+    print("Selected", sys.argv[1])
+    break
+else:
+    sys.exit("No system dialog target")

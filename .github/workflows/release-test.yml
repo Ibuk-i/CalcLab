@@ -1,0 +1,116 @@
+name: Test signed CalcLab Live
+on:
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: Public Android release to update
+        type: string
+        required: true
+      sha256:
+        description: Verified website download SHA-256
+        type: string
+        required: true
+permissions:
+  contents: read
+jobs:
+  emulator:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 16
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 21
+      - name: Verify website binary and compile test
+        env:
+          TAG: ${{ inputs.tag }}
+          HASH: ${{ inputs.sha256 }}
+        run: |
+          [[ "$TAG" =~ ^android-[0-9]+$ && "$HASH" =~ ^[0-9a-f]{64}$ ]]
+          curl --fail -LsS --retry 3 "https://github.com/Ibuk-i/CalcLab/releases/download/$TAG/CalcLab-Live.apk" -o release.apk
+          echo "$HASH  release.apk" | sha256sum -c -
+          tools=$(find "$ANDROID_HOME/build-tools" -name apksigner | sort -V | tail -1 | xargs dirname)
+          echo "$tools" >> "$GITHUB_PATH"
+          export PATH="$tools:$PATH"
+          apksigner verify --print-certs release.apk > cert.txt
+          grep -i "$(openssl x509 -in scripts/android-release-cert.pem -outform der | sha256sum | cut -d' ' -f1)" cert.txt
+          android="$ANDROID_HOME/platforms/android-35/android.jar"
+          mkdir classes
+          javac --release 11 -cp "$android" -d classes scripts/release-test/ReleaseTest.java
+          d8 --min-api 26 --lib "$android" classes/com/arko/calclab/check/*.class
+          aapt2 link -o check.apk --manifest scripts/release-test/AndroidManifest.xml -I "$android"
+          zip -q check.apk classes.dex
+          zipalign -f 4 check.apk aligned.apk
+      - name: Sign temporary Android instrumentation
+        env:
+          APK_KEY: ${{ secrets.CALCLAB_APK_KEY_V1 }}
+        run: |
+          umask 077
+          key="$RUNNER_TEMP/test.pk8"
+          trap 'rm -f "$key"' EXIT
+          printf '%s' "$APK_KEY" | base64 -d > "$key"
+          unset APK_KEY
+          apksigner sign --key "$key" --cert scripts/android-release-cert.pem --out test.apk aligned.apk
+      - name: Boot Android 15
+        run: |
+          sudo chmod 666 /dev/kvm
+          export PATH="$ANDROID_HOME/cmdline-tools/latest/bin:$ANDROID_HOME/platform-tools:$ANDROID_HOME/emulator:$PATH"
+          image='system-images;android-35;google_apis;x86_64'
+          sdkmanager emulator platform-tools "$image" > /dev/null
+          export ANDROID_AVD_HOME="$HOME/.android/avd"
+          mkdir -p "$ANDROID_AVD_HOME"
+          echo no | avdmanager create avd -n phone -k "$image" --force --device pixel_6
+          if [ ! -f "$ANDROID_AVD_HOME/phone.ini" ]; then
+            export ANDROID_AVD_HOME="$(dirname "$(find "$HOME" -name phone.ini -print -quit)")"
+          fi
+          emulator -list-avds | grep -x phone
+          emulator -avd phone -camera-back emulated -no-window -no-boot-anim -no-audio -no-snapshot -gpu swiftshader_indirect > /tmp/emulator.log 2>&1 &
+          timeout 150 adb wait-for-device || { tail /tmp/emulator.log; exit 1; }
+          for i in {1..120}; do
+            if adb shell getprop sys.boot_completed | grep -q 1; then break; fi
+            sleep 2
+          done
+          adb shell input keyevent 82
+          adb shell wm dismiss-keyguard
+          adb shell settings put system screen_off_timeout 600000
+          adb install release.apk
+          adb install test.apk
+          adb shell svc wifi enable
+          sleep 12
+          convert -size 900x400 xc:white -font DejaVu-Sans -pointsize 90 -gravity center -annotate 0 '12 + 30' calclab-math.png
+          adb push calclab-math.png /sdcard/Download/
+          adb shell am broadcast -a android.intent.action.MEDIA_SCANNER_SCAN_FILE -d file:///sdcard/Download/calclab-math.png
+      - name: Stage signed update
+        run: |
+          for i in 1 2 3; do
+            adb shell am instrument -w -e test stage com.arko.calclab.check/.ReleaseTest | tee stage.log
+            if grep -q 'PASS stage' stage.log; then break; fi
+          done
+          grep -q 'PASS stage' stage.log
+          grep -o 'pending=[0-9]*' stage.log | cut -d= -f2 > version
+          adb shell svc wifi disable
+          adb shell svc data disable
+          adb shell cmd connectivity airplane-mode enable
+      - name: Verify offline startup and all modes
+        if: always() && hashFiles('version') != ''
+        run: |
+          adb shell am instrument -w -e version "$(cat version)" -e test offline com.arko.calclab.check/.ReleaseTest | tee result.log
+          grep -q 'PASS offline' result.log
+      - name: Check camera and gallery independently
+        if: always() && hashFiles('stage.log') != ''
+        run: |
+          for test in camera gallery; do
+            adb shell am instrument -w -e test "$test" com.arko.calclab.check/.ReleaseTest > "$test.log" &
+            pid=$!
+            python scripts/release-test/picker.py "$test" || true
+            wait "$pid" || true
+            cat "$test.log"
+          done
+          grep -q 'PASS camera' camera.log
+          grep -q 'PASS gallery' gallery.log
+      - if: failure()
+        run: timeout 10 adb logcat -d -s CalcLab AndroidRuntime Capacitor/Console | tail -45 || true
