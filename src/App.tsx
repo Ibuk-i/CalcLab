@@ -1,4 +1,5 @@
 import type { Scan } from './lib/scan';
+import { addFraction, arithmetic, erase, vertical } from './engine/fractionEditor';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Moon, Sun } from 'lucide-react';
 import { AiSettingsButton } from './components/AiSettingsModal';
@@ -90,7 +91,8 @@ function clearLegacyDemoData() {
 clearLegacyDemoData();
 
 export function App() {
-  const [expression, setExpression] = useState<string>('');
+  const [editor, setExpression] = useState('');
+  const expression = arithmetic(editor);
   const [cursorPos, setCursorPos] = useState<number>(0);
   const [committedResult, setCommittedResult] = useState<ResultDisplay | null>(null);
   const [angleUnit, setAngleUnit] = useState<AngleUnit>(() => {
@@ -132,7 +134,7 @@ export function App() {
   const [formulas, setFormulas] = useState<CustomFormula[]>(() => loadFormulas());
   const [aiSettingsOpen, setAiSettingsOpen] = useState(false);
   const [formulasStored, setFormulasStored] = useState(true);
-  const [undoStack, setUndoStack] = useState<string[]>([]);
+  const [undoStack, setUndoStack] = useState<{editor: string; cursorPos: number}[]>([]);
   const [historyOpen, setHistoryOpen] = useState(false);
   const [historyNavIdx, setHistoryNavIdx] = useState<number>(-1);
   const activeInput = useActiveInput();
@@ -201,7 +203,7 @@ export function App() {
       if (Array.isArray(entries)) {
         return entries.filter(item => item && typeof item.id === 'string' &&
           typeof item.expression === 'string' && typeof item.resultSummary === 'string' &&
-          ['label', 'polarSummary', 'rectSummary', 'angleUnit'].every(key =>
+          ['label', 'polarSummary', 'rectSummary', 'angleUnit', 'editor'].every(key =>
             item[key] === undefined || typeof item[key] === 'string')).slice(0, 80);
       }
     } catch {
@@ -297,17 +299,19 @@ export function App() {
         return;
       }
 
-      setUndoStack((u) => [...u.slice(-29), expression]);
+      setUndoStack((u) => [...u.slice(-29), {editor, cursorPos}]);
       const finished = committedResult && !committedResult.isError;
       const continuesAnswer = /^[+−×÷^²³⁻!*/-]/.test(token) || token.startsWith(' ') || token === '∠';
-      const before = finished ? (continuesAnswer ? 'Ans' : '') : expression.slice(0, cursorPos);
-      const after = finished ? '' : expression.slice(cursorPos);
-      setExpression(before + token + after);
-      setCursorPos(before.length + token.length);
+      const before = finished ? (continuesAnswer ? 'Ans' : '') : editor.slice(0, cursorPos);
+      const after = finished ? '' : editor.slice(cursorPos);
+      const next = token === '/' ? addFraction(before, after)
+        : { text: before + token + after, cursor: before.length + token.length };
+      setExpression(next.text);
+      setCursorPos(next.cursor);
       setCommittedResult(null);
       setDisplayFormat('DEC');
     },
-    [cursorPos, expression, committedResult, activeInput, isExpressionMode]
+    [cursorPos, editor, committedResult, activeInput, isExpressionMode]
   );
 
   const evaluatedScope = useRef<VariableScope>({});
@@ -326,6 +330,7 @@ export function App() {
       const entry: HistoryEntry = {
         id: `${Date.now()}-${Math.random().toString(36).slice(2, 7)}`,
         expression,
+        editor: editor !== expression ? editor : undefined,
         resultSummary: res.primaryText,
         rectSummary: res.rectText,
         polarSummary: res.polarText,
@@ -335,7 +340,7 @@ export function App() {
       };
       if (unit === angleUnit) setHistory((prev) => [entry, ...prev].slice(0, 80));
     }
-  }, [expression, angleUnit, mode, scope, formulas]);
+  }, [expression, editor, angleUnit, mode, scope, formulas]);
 
   const toggleAngle = useCallback(() => {
     const next = angleUnit === 'DEG' ? 'RAD' : 'DEG';
@@ -398,9 +403,10 @@ export function App() {
           if (activeInput.backspaceActive() || !isExpressionMode) return;
           if (cursorPos > 0) {
             setCommittedResult(null);
-            setUndoStack((u) => [...u.slice(-29), expression]);
-            setExpression((prev) => prev.slice(0, cursorPos - 1) + prev.slice(cursorPos));
-            setCursorPos((p) => Math.max(0, p - 1));
+            const next = erase(editor, cursorPos);
+            if (next.text !== editor) setUndoStack((u) => [...u.slice(-29), {editor, cursorPos}]);
+            setExpression(next.text);
+            setCursorPos(next.cursor);
           }
           break;
         case 'UNDO':
@@ -409,8 +415,8 @@ export function App() {
             setCommittedResult(null);
             const prevExpr = undoStack[undoStack.length - 1];
             setUndoStack((u) => u.slice(0, -1));
-            setExpression(prevExpr);
-            setCursorPos(prevExpr.length);
+            setExpression(prevExpr.editor);
+            setCursorPos(prevExpr.cursorPos);
           }
           break;
         case 'AC':
@@ -423,7 +429,7 @@ export function App() {
           if (solveCalcMode) { setSolveCalcMode(null); return; }
           if (modeBridgeRef.current.ac?.()) return;
           if (activeInput.clearActiveValue() || !isExpressionMode) return;
-          setUndoStack((u) => [...u.slice(-29), expression]);
+          setUndoStack((u) => [...u.slice(-29), {editor, cursorPos}]);
           setExpression('');
           setCursorPos(0);
           setCommittedResult(null);
@@ -499,26 +505,30 @@ export function App() {
         case 'RIGHT':
           if (activeInput.moveActiveCursor(1) || !isExpressionMode) return;
           setCommittedResult(null);
-          setCursorPos((p) => Math.min(expression.length, p + 1));
+          setCursorPos((p) => Math.min(editor.length, p + 1));
           break;
         case 'UP':
+        case 'DOWN': {
           if (!isExpressionMode) return;
-          if (history.length > 0) {
+          const next = vertical(editor, cursorPos, action === 'UP');
+          if (next !== undefined && !committedResult) {
+            setCursorPos(next);
+            break;
+          }
+          if (action === 'UP' && history.length > 0) {
             setCommittedResult(null);
             const nextIdx = Math.min(history.length - 1, historyNavIdx + 1);
             setHistoryNavIdx(nextIdx);
-            const expr = history[nextIdx].expression;
+            const expr = history[nextIdx].editor ?? history[nextIdx].expression;
             setExpression(expr);
             setCursorPos(expr.length);
           }
-          break;
-        case 'DOWN':
-          if (!isExpressionMode) return;
+          if (action === 'UP') break;
           if (historyNavIdx > 0) {
             setCommittedResult(null);
             const nextIdx = historyNavIdx - 1;
             setHistoryNavIdx(nextIdx);
-            const expr = history[nextIdx].expression;
+            const expr = history[nextIdx].editor ?? history[nextIdx].expression;
             setExpression(expr);
             setCursorPos(expr.length);
           } else if (historyNavIdx === 0) {
@@ -528,6 +538,7 @@ export function App() {
             setCursorPos(0);
           }
           break;
+        }
         case 'OK':
           if (menuOpen) setMenuOpen(false);
           else if (activeInput.submitActive()) return;
@@ -551,7 +562,7 @@ export function App() {
       varInspectorMode,
       solveCalcMode,
       undoStack,
-      expression,
+      editor,
       committedResult,
       livePreview,
       history,
@@ -689,7 +700,7 @@ export function App() {
 
   const replaceExpression = (value: string) => {
     activeInput.clearActiveInput();
-    setUndoStack((u) => [...u.slice(-29), expression]);
+    setUndoStack((u) => [...u.slice(-29), {editor, cursorPos}]);
     setExpression(value);
     setCursorPos(value.length);
     setCommittedResult(null);
@@ -880,6 +891,7 @@ export function App() {
         <div className="relative">
           <LcdPanel
             expression={expression}
+            editor={editor}
             cursorPos={cursorPos}
             livePreview={livePreview}
             committedResult={committedResult}

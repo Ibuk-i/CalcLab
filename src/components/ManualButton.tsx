@@ -9,6 +9,7 @@ const modes: Record<CalcMode, Guide> = {
     '1 · Calculate',
     [
       'Tap MENU, then Calculate. Enter a calculation with the keypad. Use parentheses to group terms, then tap =.',
+      'For a stacked fraction, tap a/b, enter 90+10, tap ↓, enter 30+45 and tap = for 4/3. Use ↑ and ↓ to switch rows. Tap → at the end of the denominator to continue outside the fraction.',
       'Tap Ans to reuse the last answer. S⇔D cycles through available exact, mixed and decimal forms. ENG displays powers of ten in steps of three.',
       'For a positive component value, tap E24 to compare nearby standard resistor or capacitor values. Check the percentage error before choosing.',
     ],

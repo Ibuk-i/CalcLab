@@ -1,4 +1,5 @@
 import katex from 'katex';
+import { fractions, OPEN } from './fractionEditor.ts';
 
 const CURSOR_LATEX = '\\textcolor{#34d399}{\\htmlClass{lcd-cursor}{\\mathbf{|}}}';
 
@@ -99,6 +100,16 @@ function tokenize(s: string, base: number): LatexToken[] {
       i += len;
     };
 
+    if (s[i] === OPEN) {
+      const group = fractions(rest).find(f => f.start === 0);
+      if (group) {
+        const slot = (a: number, b: number) => a === b
+          ? `\\htmlData{pos=${base + i + a},len=0}{\\square}`
+          : convertRange(rest.slice(a, b), base + i + a);
+        at(group.end + 1, `\\frac{${slot(1, group.bar)}}{${slot(group.bar + 1, group.end)}}`);
+        continue;
+      }
+    }
     // Complex-format and unit directives
     const directive = rest.match(/^▸\s*(r\s*\\angle\s*θ|a\s*\+\s*bi)/);
     if (directive) {
@@ -347,6 +358,10 @@ function renderNodes(nodes: LatexNode[]): string {
     if (node.kind === 'frac') {
       const inner = `\\frac{${renderNodes(node.numerator)}}{${renderNodes(node.denominator)}}`;
       latex += `\\htmlData{pos=${node.start},len=${node.len}}{${inner}}`;
+    } else if (/^[\d.]+$/.test(node.latex)) {
+      // Keep numbers intact through fraction grouping, then expose digit stops.
+      for (let i = 0; i < node.len; i++)
+        latex += `\\htmlData{pos=${node.start + i},len=1}{${node.latex[i]}}`;
     } else {
       latex += `\\htmlData{pos=${node.start},len=${node.len}}{${node.latex}}`;
     }

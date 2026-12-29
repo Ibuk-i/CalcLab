@@ -52,6 +52,7 @@ export interface ResultDisplay {
 }
 
 export interface HistoryEntry {
+  editor?: string;
   id: string;
   expression: string;
   resultSummary: string;

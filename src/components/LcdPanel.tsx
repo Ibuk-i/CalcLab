@@ -14,6 +14,7 @@ import type { AngleUnit, CalcMode, CustomFormula, HistoryEntry, ResultDisplay, V
 export type DisplayFormat = 'DEC' | 'EXACT' | 'MIXED' | 'ENG' | 'DMS' | 'FACT';
 
 interface LcdPanelProps {
+  editor: string;
   expression: string;
   cursorPos: number;
   livePreview: ResultDisplay | null;
@@ -65,6 +66,7 @@ const MODE_LABELS: Record<CalcMode, string> = {
 };
 
 export const LcdPanel: React.FC<LcdPanelProps> = ({
+  editor,
   expression,
   cursorPos,
   livePreview,
@@ -101,9 +103,9 @@ export const LcdPanel: React.FC<LcdPanelProps> = ({
   const touchMovedRef = useRef(false);
 
   const inputHtml = useMemo(() => {
-    const latex = exprToLatex(expression, cursorPos);
+    const latex = exprToLatex(editor, cursorPos);
     return renderKatexHtml(latex, false);
-  }, [expression, cursorPos]);
+  }, [editor, cursorPos]);
 
   const activeResult = committedResult;
   const value = activeResult?.rawValue;
@@ -175,18 +177,18 @@ export const LcdPanel: React.FC<LcdPanelProps> = ({
         ? e.target.closest<HTMLElement>('[data-pos]')
         : null;
     if (!posEl || !e.currentTarget.contains(posEl)) {
-      onMoveCursor(expression.length);
+      onMoveCursor(editor.length);
       return;
     }
     const start = Number(posEl.dataset.pos);
     const len = Number(posEl.dataset.len ?? 0);
     if (!Number.isFinite(start)) {
-      onMoveCursor(expression.length);
+      onMoveCursor(editor.length);
       return;
     }
     const rect = posEl.getBoundingClientRect();
     const after = len > 0 && e.clientX > rect.left + rect.width / 2;
-    onMoveCursor(Math.min(expression.length, Math.max(0, start + (after ? len : 0))));
+    onMoveCursor(Math.min(editor.length, Math.max(0, start + (after ? len : 0))));
   };
 
   // Determine formatted primary latex for real numbers
@@ -409,7 +411,7 @@ export const LcdPanel: React.FC<LcdPanelProps> = ({
                   <div className="mt-1 flex items-baseline justify-between gap-3">
                     <button
                       type="button"
-                      onClick={() => onSelectHistory(item.expression)}
+                      onClick={() => onSelectHistory(item.editor ?? item.expression)}
                       title="Paste expression into input"
                       className="text-xs font-mono text-lab-soft truncate underline decoration-dotted decoration-lab-border hover:text-lab-light hover:decoration-lab-ink cursor-pointer text-left"
                     >
