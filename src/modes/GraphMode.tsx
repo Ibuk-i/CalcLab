@@ -110,7 +110,12 @@ export const GraphPanel: React.FC<GraphPanelProps> = ({
     return spec && curve ? calculusPlot(spec, curve, angleUnit, scope, formulas) : null;
   }, [raw, body, curves, key, angleUnit, scope, formulas]);
   const autoView = plot?.view ?? initialGraphView([fxExpr, gxExpr, hxExpr, kxExpr], angleUnit);
-  const view = manualView ?? autoView;
+  const level = constant && input ? curves.find(c => c.key === key)?.evaluate(0) : null;
+  const margin = Math.max(Math.abs(level ?? 0) * 0.3, 0.5);
+  const fitted = level == null ? autoView : {
+    ...autoView, yMin: Math.min(0, level) - margin, yMax: Math.max(0, level) + margin,
+  };
+  const view = manualView ?? fitted;
   const [size, setSize] = useState({ w: 360, h: 200 });
   const [trace, setTrace] = useState<TracePoint | null>(null);
   const [selectedPt, setSelectedPt] = useState<FeaturePoint | null>(null);

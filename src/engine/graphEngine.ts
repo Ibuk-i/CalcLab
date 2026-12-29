@@ -337,7 +337,9 @@ export function detectGraphFeatures(
       if (!isMax && !isMin) continue;
       const denom = yPrev - 2 * yCurr + yNext;
       const offset = denom !== 0 ? (0.5 * (yPrev - yNext)) / denom : 0;
-      const xv = Math.min(view.xMax, Math.max(view.xMin, xs[i] + Math.max(-1, Math.min(1, offset)) * dx));
+      const vertex = xs[i] + Math.max(-1, Math.min(1, offset)) * dx;
+      const roundoff = Number.EPSILON * (view.xMax - view.xMin) * 8;
+      const xv = Math.min(view.xMax, Math.max(view.xMin, Math.abs(vertex) < roundoff ? 0 : vertex));
       const yv = curve.evaluate(xv) ?? yCurr;
       if (!inView(xv, yv, view)) continue;
       // A tangent root may have no sign change between samples.
