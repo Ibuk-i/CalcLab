@@ -252,6 +252,18 @@ check('left', () => p.solveRatio('X_LEFT', '1', '2', '10').value, '5')
 check('right', () => p.solveRatio('X_RIGHT', '2', '3', '8').value, '12')
 for (const x of ['0', 'abc']) check(x, () => !!p.solveRatio('X_RIGHT', '1', x, '5').error, true)
 suite('Graph')
+function visualize(expr, unit='RAD') {
+  const spec = g.calculusInput(expr)
+  return g.calculusPlot(spec, g.compileGraphCurve('f', spec.body, unit), unit, {}, [])
+}
+check('shaded integral', () => visualize('∫(x^2,0,1)').value, 1/3)
+check('reversed interval', () => visualize('integral(x^2,2,0)').value, -8/3)
+check('degree tangent', () => visualize('deriv(sin(x),0)','DEG').value, Math.PI/180)
+check('slope', () => visualize('d/dx(x^2,3)').value, 6)
+check('contact point', () => visualize('d/dx(x^2,3)').y, 9)
+check('corner', () => visualize('deriv(abs(x),0)'), null)
+check('nested arguments', () => g.calculusInput('∫(max(x,0),-1,1)').body,'max(x,0)')
+check('composite stays scalar', () => g.calculusInput('∫(x,0,1)+sin(x)'),null)
 const curve = (x, id = 'f') => g.compileGraphCurve(id, x, 'DEG', {}, formulas)
 const view = { xMin: -4, xMax: 4, yMin: -5, yMax: 5 }
 check('formula', () => curve('par(x,6)').evaluate(3), 2)

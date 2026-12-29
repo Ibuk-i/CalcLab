@@ -179,7 +179,7 @@ function gcd(a: number, b: number): number {
 /**
  * Split top-level comma arguments respecting parentheses.
  */
-function splitTopLevelArgs(inner: string): string[] {
+export function splitTopLevelArgs(inner: string): string[] {
   const args: string[] = [];
   let depth = 0;
   let start = 0;

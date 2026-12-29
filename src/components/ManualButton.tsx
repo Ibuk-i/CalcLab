@@ -127,6 +127,7 @@ const modes: Record<CalcMode, Guide> = {
     'F · Graph',
     [
       'Enter up to four expressions in x using f, g, h and k. Enter only the right side. Clear unused fields.',
+      'Try ∫(x^2,0,1) for the shaded region and signed area, or d/dx(x^2,1) for the dashed tangent. Edit the limits or point to recalculate. Plot value shows the constant answer. Explain graph sends the expressions and graph details to Gemini only when tapped.',
       'For trigonometric curves, select RAD for radians. Drag to pan and adjust zoom to see the range you need. Use trace to read coordinates and look for roots or intersections.',
     ],
     'Plot sin(x) and cos(x) in RAD. Near x = 0.7854 both have y ≈ 0.7071. In DEG the same crossing is at x = 45.',

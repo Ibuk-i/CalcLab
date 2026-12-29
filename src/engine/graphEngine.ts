@@ -1,4 +1,4 @@
-import { compileNumericEvaluator, formatNum } from './mathEngine';
+import { compileNumericEvaluator, evaluateExpression, formatNum, splitTopLevelArgs } from './mathEngine';
 import type { AngleUnit, CustomFormula, VariableScope } from './types';
 
 export interface GraphView {
@@ -29,6 +29,62 @@ export interface GraphCurve {
   color: string;
   expr: string;
   evaluate: (x: number) => number | null;
+}
+
+export function calculusInput(expr: string) {
+  const match = /^(∫|integral|d\/dx|deriv)\((.*)\)$/.exec(graphSyntax(expr).trim());
+  if (!match) return null;
+  const integral = ['∫', 'integral'].includes(match[1]);
+  const [body, ...fields] = splitTopLevelArgs(match[2]);
+  const count = integral ? 2 : 1;
+  if (fields.length === count + 1 && fields[0] === 'x') fields.shift();
+  if (!body || fields.length !== count) return null;
+  let depth = 0;
+  for (const ch of match[2]) {
+    if (ch === '(') depth++;
+    if (ch === ')' && --depth < 0) return null;
+  }
+  if (depth) return null;
+  return { integral, body, fields, op: integral ? '∫' : 'd/dx' };
+}
+
+export function calculusPlot(input: NonNullable<ReturnType<typeof calculusInput>>, curve: GraphCurve,
+  unit: AngleUnit, scope: VariableScope, formulas: CustomFormula[]) {
+  const { integral, body, fields, op } = input;
+  if (fields.some(s => !s || /\bx\b/.test(s))) return null;
+  const evaluate = (s: string) => evaluateExpression(s, unit, 'CALCULATE', scope, formulas);
+  const numbers = fields.map(s => evaluate(s).rawValue);
+  if (!numbers.every((x): x is number => typeof x === 'number' && Number.isFinite(x))) return null;
+  const [a, b = a] = numbers;
+  const result = evaluate(op + '(' + [graphSyntax(body), ...fields].join(',') + ')');
+  const value = result.rawValue;
+  if (typeof value !== 'number' || !Number.isFinite(value)) return null;
+  const y = curve.evaluate(a);
+  if (y === null) return null;
+  const pad = integral && a !== b ? Math.abs(a-b)*0.4 : Math.max(1, Math.abs(a)*0.6);
+  const xMin = Math.min(a,b)-pad, xMax = Math.max(a,b)+pad;
+  const points = [];
+  for (let i=0; i<=200; i++) {
+    const x = integral ? a+(b-a)*i/200 : xMin+(xMax-xMin)*i/200;
+    const height = curve.evaluate(x);
+    if (height === null) {
+      if (integral) return null;
+      continue;
+    }
+    points.push({x, y:height});
+  }
+  // Reject corners where a symmetric difference would invent a tangent.
+  if (!integral) {
+    const step = 1e-6 * Math.max(1, Math.abs(a));
+    const left = curve.evaluate(a-step), right = curve.evaluate(a+step);
+    if (left === null || right === null || Math.abs(right+left-2*y) > step*0.001*Math.max(1,Math.abs(value))) return null;
+  }
+  const ys = points.map(p=>p.y);
+  const min = Math.min(0,y,...ys), max = Math.max(0,y,...ys);
+  const margin = (max-min || 1)*0.25;
+  const view = {xMin,xMax,yMin:min-margin,yMax:max+margin};
+  if (!Object.values(view).every(Number.isFinite) || xMin >= xMax) return null;
+  return { a,b,y,value,points,view, answer: result.exactText || formatNum(value,9) };
 }
 
 export interface FeaturePoint {
