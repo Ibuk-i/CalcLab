@@ -21,19 +21,34 @@ export function fractions(input: string) {
   return result; // innermost first
 }
 
+function numeratorStart(before: string, whole: boolean) {
+  let start = before.length, depth = 0;
+  while (start) {
+    const c = before[start - 1];
+    if (!depth && [OPEN, BAR, '(', ','].includes(c)) break;
+    if (!depth && !whole && /[+−×÷*/-]/.test(c)) {
+      const signedExponent = /[+−-]/.test(c) && /(?:\^|\d[eE])$/.test(before.slice(0, start - 1));
+      const derivative = c === '/' && before.slice(start - 2, start + 3) === 'd/dx(';
+      if (!signedExponent && !derivative) break;
+    }
+    if (c === ')' || c === CLOSE) depth++;
+    if (c === '(' || c === OPEN) depth--;
+    start--;
+  }
+  return start;
+}
+
 export function addFraction(before: string, after: string) {
-  // Wrap the current sum, stopping at a surrounding slot, argument or open group.
-  let start = before.length;
-  if (!/[+−×÷*/^,(-]$/.test(before)) {
-    let depth = 0;
-    while (start) {
-      const c = before[start - 1];
-      if (!depth && [OPEN, BAR, '(', ','].includes(c)) break;
-      if (c === ')' || c === CLOSE) depth++;
-      if (c === '(' || c === OPEN) depth--;
-      start--;
+  // A second press in the empty denominator expands to the current sum.
+  if (before.endsWith(BAR) && after.startsWith(CLOSE)) {
+    const f = fractions(before + after).find(part => part.end === before.length);
+    if (f && f.bar > f.start + 1 && /[+−×÷*/-]$/.test(before.slice(0, f.start))) {
+      const prefix = before.slice(0, f.start);
+      const start = numeratorStart(prefix, true);
+      return { text: prefix.slice(0, start) + OPEN + prefix.slice(start) + before.slice(f.start + 1) + after, cursor: before.length };
     }
   }
+  const start = before.endsWith('^') ? before.length : numeratorStart(before, false);
   const top = before.slice(start);
   return {
     text: before.slice(0, start) + OPEN + top + BAR + CLOSE + after,

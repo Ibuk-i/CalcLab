@@ -100,6 +100,35 @@ function tokenize(s: string, base: number): LatexToken[] {
       i += len;
     };
 
+    // Preserve the evaluator's argument order and source offsets, even though
+    // the limits appear to the left of the body on the LCD.
+    const calculus = rest.match(/^(∫|Σ|d\/dx)\(/);
+    if (calculus) {
+      const op = calculus[1];
+      const end = findMatchingParen(rest, op.length);
+      const fields: string[] = [];
+      let start = calculus[0].length, depth = 0;
+      for (let j = start; j <= end; j++) {
+        if (j === end || (rest[j] === ',' && depth === 0)) {
+          while (start < j && rest[start] === ' ') start++;
+          fields.push(start === j
+            ? '\\htmlData{pos=' + (base + i + start) + ',len=0}{\\square}'
+            : convertRange(rest.slice(start, j), base + i + start));
+          start = j + 1;
+        } else if (rest[j] === '(') depth++;
+        else if (rest[j] === ')') depth--;
+      }
+      if (fields.length === (op === 'd/dx' ? 2 : 3)) {
+        const [body, low, high] = fields;
+        const latex = op === 'd/dx'
+          ? '\\left.\\frac{d}{dx}\\left(' + body + '\\right)\\right|_{x=' + low + '}'
+          : op === 'Σ'
+            ? '\\sum\\limits_{x=' + low + '}^{' + high + '}\\left(' + body + '\\right)'
+            : '\\int_{' + low + '}^{' + high + '} ' + body + '\\,\\mathrm{d}x';
+        at(end + 1, '{\\displaystyle ' + latex + '}');
+        continue;
+      }
+    }
     if (s[i] === OPEN) {
       const group = fractions(rest).find(f => f.start === 0);
       if (group) {

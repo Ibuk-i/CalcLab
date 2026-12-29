@@ -27,7 +27,13 @@ test('fraction key provides two grouped slots without visible parentheses', () =
 });
 
 test('wrapping a sum, nested fractions and deletion preserve field boundaries', () => {
-  assert.deepEqual(addFraction('90+10', ''), {text:'⟦90+10⁄⟧', cursor:7});
+  assert.deepEqual(addFraction('90+30', ''), {text:'90+⟦30⁄⟧', cursor:7});
+  assert.deepEqual(addFraction('90+⟦30⁄', '⟧'), {text:'⟦90+30⁄⟧', cursor:7});
+  assert.equal(value('90+⟦30⁄2⟧'), 105);
+  assert.equal(value('⟦90+30⁄2⟧'), 60);
+  assert.equal(addFraction('90+sin(30+45)', '').text, '90+⟦sin(30+45)⁄⟧');
+  assert.equal(addFraction('90+d/dx(x^2,1)', '').text, '90+⟦d/dx(x^2,1)⁄⟧');
+  assert.equal(addFraction('90+10^−2', '').text, '90+⟦10^−2⁄⟧');
   assert.equal(addFraction('90+', '').text, '90+⟦⁄⟧');
   assert.equal(addFraction('⟦1⁄2', '⟧').text, '⟦1⁄⟦2⁄⟧⟧');
   assert.equal(value('⟦1⁄⟦2⁄3⟧⟧'), 1.5);
@@ -36,4 +42,17 @@ test('wrapping a sum, nested fractions and deletion preserve field boundaries', 
   assert.equal(erase('⟦90⁄⟧', 4).text, '90');
   assert.deepEqual(erase('⟦90⁄5⟧', 4), {text:'⟦90⁄5⟧', cursor:3});
   assert.match(plain('12/34'), /\\frac\{12\}\{34\}/);
+});
+
+test('calculus displays bounds and evaluation points with editable source positions', () => {
+  assert.match(plain('∫(x^2, 0, 1)'), /\\int_\{0\}\^\{1\}/);
+  assert.match(plain('d/dx(x^2, 1)'), /\\right\|_\{x=1\}/);
+  assert.match(plain('Σ(x, 1, 10)'), /\\sum\\limits_\{x=1\}\^\{10\}/);
+  for (const text of ['∫(x^2, 0, 1)d/dx(x^2, 1)', 'Σ(x, 1, 10)', '∫(log(2,3),,1)']) {
+    for (let pos = 0; pos <= text.length; pos++) {
+      const html = renderKatexHtml(exprToLatex(text, pos));
+      assert.match(html, /lcd-cursor/);
+      assert.doesNotMatch(html, /katex-error/);
+    }
+  }
 });
