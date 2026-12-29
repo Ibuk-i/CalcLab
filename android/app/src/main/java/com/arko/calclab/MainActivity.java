@@ -34,6 +34,7 @@ public class MainActivity extends BridgeActivity {
     @Override
     protected void onCreate(Bundle savedInstanceState) {
         registerPlugin(CalcLabGallery.class);
+        registerPlugin(CalcLabVersion.class);
         root = new File(getNoBackupFilesDir(), "calculator-v1");
         state = getSharedPreferences("calculator-v1", MODE_PRIVATE);
         try {

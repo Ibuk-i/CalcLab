@@ -1,6 +1,9 @@
-import { Capacitor } from '@capacitor/core';
+import { Capacitor, registerPlugin } from '@capacitor/core';
 import { Download, X } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
+
+const apkUrl = 'https://github.com/Ibuk-i/CalcLab/releases/latest/download/CalcLab-Live.apk';
+const versionPlugin = registerPlugin<{ installed(): Promise<{ version: string; code: number }> }>('CalcLabVersion');
 
 interface InstallEvent extends Event {
   prompt(): Promise<void>;
@@ -16,10 +19,44 @@ export function InstallButton() {
       window.matchMedia('(display-mode: standalone), (display-mode: fullscreen), (display-mode: minimal-ui)')
         .matches,
   );
-  const hidden = Capacitor.isNativePlatform() || /Electron\//.test(navigator.userAgent);
+  const android = Capacitor.getPlatform() === 'android';
+  const hidden = (Capacitor.isNativePlatform() && !android) || /Electron\//.test(navigator.userAgent);
+  const [status, setStatus] = useState('');
+  const [checking, setChecking] = useState(false);
+  async function checkUpdate() {
+    if (checking) return;
+    setChecking(true);
+    setStatus('Checking for updates…');
+    try {
+      if (android) {
+        const response = await fetch('https://api.github.com/repos/Ibuk-i/CalcLab/releases/latest',
+          { cache: 'no-store', signal: AbortSignal.timeout(10000) });
+        if (!response.ok) throw new Error();
+        const release = await response.json();
+        const match = /^CalcLab v([\d.]+) · Android build (\d+)$/.exec(release.name);
+        if (!match || !release.assets.some((asset: {name:string}) => asset.name === 'CalcLab-Live.apk')) throw new Error();
+        // Older signed shells receive this UI via the automatic content updater.
+        const local = Capacitor.isPluginAvailable('CalcLabVersion') ? await versionPlugin.installed() : null;
+        setStatus(local && local.code >= Number(match[2])
+          ? 'CalcLab v' + local.version + ' · Your APK is up to date.'
+          : 'Update available · CalcLab v' + match[1] + ' (build ' + match[2] + ')');
+      } else {
+        const registration = await navigator.serviceWorker?.getRegistration();
+        if (!registration || !navigator.onLine) throw new Error();
+        await registration.update();
+        setStatus(registration.installing || registration.waiting
+          ? 'Updating CalcLab… Reopen the app when the update finishes.'
+          : 'Your web app is up to date.');
+      }
+    } catch {
+      setStatus('Could not check for updates. Connect to the internet and try again.');
+    } finally {
+      setChecking(false);
+    }
+  }
   const [canPrompt, setCanPrompt] = useState(false);
   useEffect(() => {
-    if (hidden || installed) return;
+    if (hidden || android || installed) return;
     function ready(event: Event) {
       event.preventDefault();
       prompt.current = event as InstallEvent;
@@ -35,7 +72,7 @@ export function InstallButton() {
       window.removeEventListener('beforeinstallprompt', ready);
       window.removeEventListener('appinstalled', onInstalled);
     };
-  }, [hidden, installed]);
+  }, [hidden, android, installed]);
 
   async function install() {
     const event = prompt.current;
@@ -61,10 +98,13 @@ export function InstallButton() {
       <button
         type="button"
         aria-haspopup="dialog"
-        onClick={() => help.current?.showModal()}
+        onClick={() => {
+          help.current?.showModal();
+          if (android || installed) void checkUpdate();
+        }}
         className="cl-brand-name flex cursor-pointer items-center gap-1 rounded-lg border border-lab-border px-2 py-2 text-xs font-semibold"
       >
-        <Download size={15} /> Install
+        <Download size={15} /> {android || installed ? 'Update' : 'Install'}
       </button>
       <dialog
         ref={help}
@@ -74,7 +114,7 @@ export function InstallButton() {
       >
         <div className="flex items-center justify-between">
           <h2 id="install-title" className="text-lg font-bold text-lab-ink">
-            Install CalcLab
+            {android || installed ? 'Update CalcLab' : 'Install CalcLab'}
           </h2>
           <button
             type="button"
@@ -86,21 +126,25 @@ export function InstallButton() {
           </button>
         </div>
         <div className="mt-3 space-y-3">
+          {(android || installed) && <>
+            <p role="status">{status}</p>
+            <button type="button" disabled={checking} onClick={checkUpdate}
+              className="cursor-pointer rounded-lg border border-lab-border px-3 py-2">Check again</button>
+          </>}
           <a
-            href="https://github.com/Ibuk-i/CalcLab/releases/latest/download/CalcLab-Live.apk"
+            href={apkUrl}
             className="flex items-center justify-center gap-2 rounded-xl bg-emerald-700 p-3 font-semibold text-white hover:bg-emerald-800"
           >
-            <Download size={18} /> Download APK
+            <Download size={18} /> {android ? 'Download latest APK' : 'Download APK'}
           </a>
-          <p>CalcLab Live for Android · Latest signed release. No GitHub account required.</p>
+          <p>CalcLab for Android · Latest signed release. No GitHub account required.</p>
+          {android ? <p>Open the downloaded APK and confirm Update in Android. Keep CalcLab installed to preserve your data. Calculator content still updates automatically.</p> : <>
           <p className="text-xs">
             Moving from a debug build? This edition installs separately. Keep your old app until you’ve copied
             your saved work.
           </p>
           <hr className="border-lab-border" />
-          {installed ? (
-            <p>Web app installed</p>
-          ) : canPrompt ? (
+          {installed ? null : canPrompt ? (
             <button
               type="button"
               onClick={install}
@@ -133,6 +177,7 @@ export function InstallButton() {
               <p>If no option appears, check whether CalcLab is already installed or try another browser.</p>
             </>
           )}
+          </>}
         </div>
       </dialog>
     </>

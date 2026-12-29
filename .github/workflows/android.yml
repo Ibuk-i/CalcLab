@@ -72,13 +72,18 @@ jobs:
           "$tools/apksigner" verify --verbose --print-certs CalcLab-Live.apk
           "$tools/aapt" dump permissions CalcLab-Live.apk | grep 'android.permission.CAMERA'
           "$tools/aapt" dump badging CalcLab-Live.apk > "$RUNNER_TEMP/badging"
+          grep -F "versionCode='$(git rev-list --count HEAD)' versionName='1.01'" "$RUNNER_TEMP/badging"
+          grep -F "application-label:'CalcLab v1.01'" "$RUNNER_TEMP/badging"
+          git rev-list --count HEAD > build-number.txt
           if grep -q application-debuggable "$RUNNER_TEMP/badging"; then exit 1; fi
 
       - uses: actions/upload-artifact@v4
         if: github.ref == 'refs/heads/main'
         with:
           name: public-apk
-          path: CalcLab-Live.apk
+          path: |
+            CalcLab-Live.apk
+            build-number.txt
           if-no-files-found: error
 
       - name: Upload APK artifact
@@ -109,4 +114,4 @@ jobs:
           fi
           tag="android-$GITHUB_RUN_NUMBER"
           if gh release view "$tag" >/dev/null 2>&1; then exit 0; fi
-          gh release create "$tag" CalcLab-Live.apk --target "$GITHUB_SHA" --latest --title "CalcLab Live for Android · $GITHUB_RUN_NUMBER" --notes "Install CalcLab-Live.apk on Android. This signed edition installs alongside previous debug builds. Grant camera access when scanning, or select a photo with Upload."
+          gh release create "$tag" CalcLab-Live.apk --target "$GITHUB_SHA" --latest --title "CalcLab v1.01 · Android build $(cat build-number.txt)" --notes "Open CalcLab-Live.apk and confirm Update to upgrade a signed CalcLab Live installation. Earlier debug builds install separately."
